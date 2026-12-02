@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 5: Gom cụm và xu hướng</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b636e;--line:#e4e1da;--bg:#fbfaf7;--card:#fff;--accent:#2f6f5e;--soft:#eaf3ef;--good:#2e7d4f;--bad:#b3412e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Georgia,"Iowan Old Style",serif}
+main{max-width:680px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.85rem;line-height:1.2;margin:.2em 0 .5em}
+h2{font:700 1rem/1.3 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:2.6em 0 .3em}
+.meta,small,.tracker{font:14px/1.5 system-ui,sans-serif;color:var(--muted)}
+.tracker{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.tracker a,.tracker span{min-width:30px;text-align:center;padding:2px 8px;border:1px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
+.tracker .done{background:var(--soft)}
+.tracker .now{background:var(--accent);border-color:var(--accent);color:#fff}
+.bridge{font-style:italic;color:var(--muted);margin-top:0}
+.goal,.example,.task,.quiz{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:14px 0}
+.goal>:first-child,.example>:first-child,.task>:first-child,.quiz>:first-child{margin-top:0}
+.goal>:last-child,.example>:last-child,.task>:last-child,.quiz>:last-child{margin-bottom:0}
+.goal{border-left:4px solid var(--accent)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+.compare>*{margin:0;padding:8px 12px;background:var(--card);font-size:16px;line-height:1.45}
+.compare>small{background:var(--soft);font:600 13px/1.4 system-ui,sans-serif;color:var(--muted)}
+.term{font-weight:700;border-bottom:2px dotted var(--accent)}
+ol.steps{padding-left:1.3em} ol.steps li{margin:.5em 0}
+.see{display:block;font-size:16px;color:var(--good)}
+details{background:var(--soft);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font:600 15px system-ui,sans-serif}
+.quiz .q{font-weight:600}
+.quiz button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.quiz button.right{border-color:var(--good);background:#e6f3ea}
+.quiz button.wrong{border-color:var(--bad);background:#f8e8e4;text-decoration:line-through}
+.why{font-size:16px;color:var(--muted)}
+pre,code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:6px}
+pre{padding:12px;overflow-x:auto} code{padding:1px 4px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font:15px/1.45 system-ui,sans-serif;margin:14px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--card)}
+th{background:var(--soft);font-weight:600}
+.example.defense{border-left:4px solid #b8892e}
+nav.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:2.4em;font:15px system-ui,sans-serif}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<nav class="tracker" aria-label="Lộ trình">
+  <a class="done" href="0001-kien-truc-2-phut.html">1</a><a class="done" href="0002-gp0005-trong-db.html">2</a><a class="done" href="0003-nhap-file-che-pii.html">3</a><a class="done" href="0004-gan-nhan-embedding.html">4</a><span class="now">5</span><a href="0006-agent-understand.html">6</a><a href="0007-act-ma-tran.html">7</a><a href="0008-man-hinh-toi-db.html">8</a>
+</nav>
+<p class="meta">Chặng 2: LISTEN · Bài 5/8 · khoảng 30 phút</p>
+<h1>Giải thích GP-0005 rơi vào cụm nào, và vì sao đôi khi không có cụm</h1>
+<p class="bridge">Bài 4 cho GP-0005 một dãy 1536 số. Hôm nay bạn thấy hệ thống dùng những dãy số đó để gom các feedback giống nhau lại.</p>
+<div class="goal">
+  <strong>Học xong, bạn có thể:</strong> kể 5 bước của <code>run_clustering</code>, tính tay <code>growth_ratio</code> và cờ <code>is_spike</code>, và giải thích trường hợp 100% noise.<br>
+  <strong>Chuẩn bị:</strong> mở <code>backend/app/services/clustering.py</code>; máy tính cầm tay hoặc điện thoại.
+</div>
+
+<h2>1 · Vấn đề</h2>
+<p class="bridge">Phát hiện "vấn đề đang tăng" là điểm bán của HappyNest, nên hội đồng sẽ hỏi sâu chỗ này.</p>
+<div class="example">
+  <p>Có 120 review nói đủ thứ. Trong đó, GP-0005 ("bot cứ lặp lại câu trả lời vô tận") và 14 review khác thật ra cùng nói về một lỗi. Không ai đọc 120 dòng để tìm ra nhóm đó mỗi tuần.</p>
+  <p>Hội đồng hỏi: <em>"Em tìm nhóm đó bằng cách nào? Em biết nó đang tăng nhanh bằng cách nào? Và nếu dữ liệu không có nhóm nào thì sao?"</em></p>
+</div>
+
+<h2>2 · Ý tưởng</h2>
+<p class="bridge">Hãy nghĩ tới việc xếp người vào bàn tiệc theo sở thích: người có sở thích gần nhau ngồi cùng bàn, ai lạc lõng thì đứng riêng.</p>
+<div class="compare">
+  <small>Xếp bàn tiệc</small><small>Gom cụm feedback</small>
+  <p>Mỗi người là một điểm trong phòng</p><p>Mỗi feedback là một điểm 1536 chiều (<code>embedding</code>)</p>
+  <p>"Gần nhau" = nói chuyện hợp</p><p>Gần = khoảng cách <span class="term">cosine</span> nhỏ (góc giữa hai vector nhỏ)</p>
+  <p>Bàn chỉ lập khi đủ người tụ lại dày</p><p><span class="term">HDBSCAN</span>: cụm cần ít nhất <code>CLUSTER_MIN_SIZE</code> điểm (mặc định 10) và dày hơn vùng xung quanh</p>
+  <p>Ai lạc lõng đứng riêng</p><p><span class="term">Noise</span> (nhãn −1): không vào cụm nào, <code>cluster_id</code> để trống</p>
+  <p>Số bàn tự quyết, không cần hỏi trước</p><p>Không cần chọn số cụm k trước (khác k-means)</p>
+</div>
+<p>Một cụm còn được đo <em>xu hướng</em> bằng hai cửa sổ thời gian, mỗi cửa sổ 30 ngày (<code>CLUSTER_WINDOW_DAYS</code>): kỳ hiện tại và kỳ trước. Từ đó có ba chỉ số: <code>growth_ratio</code> (tăng bao nhiêu lần), <code>is_spike</code> (tăng vọt) và <code>is_emerging</code> (mới nổi). <sup><a href="https://scikit-learn.org/stable/modules/clustering.html#hdbscan">[1]</a></sup></p>
+<p><small>Chỗ so sánh không khớp: người ngồi bàn tiệc không đổi vị trí. Điểm feedback nằm yên, nhưng "gần nhau" do mô hình embedding định nghĩa, nên chất lượng cụm phụ thuộc chất lượng embedding.</small></p>
+
+<h2>3 · Xem làm mẫu</h2>
+<p class="bridge">Giờ xem đúng chuỗi lệnh khi người dùng bấm "Chạy gom cụm".</p>
+<ol class="steps">
+  <li><strong>Từ nút tới API.</strong> Trang <code>frontend/app/(app)/clusters/page.tsx</code> dùng hook <code>useRunClustering</code> (<code>hooks/use-clusters.ts:20</code>) gọi <code>POST /api/clusters/run</code> → <code>run_clusters</code> (<code>routes/admin.py:91</code>), chỉ nhận product của chính người dùng.</li>
+  <li><strong>Đọc dữ liệu rồi nhả transaction.</strong> <code>run_clustering</code> (<code>clustering.py:174</code>) lấy id, embedding, text, nhãn, thời gian của MỘT product, rồi <code>db.rollback()</code> để không giữ giao dịch trong lúc chạy thuật toán và LLM.</li>
+  <li><strong>Gom cụm.</strong> <code>split_embedded</code> loại các dòng thiếu embedding (và báo số bị loại). <code>cluster_embeddings</code> (dòng 94) chạy <code>HDBSCAN(metric="cosine", min_cluster_size=...)</code>. <code>group_feedbacks</code> gom theo nhãn, bỏ −1, sắp cụm lớn trước.
+    <span class="see">Bạn sẽ thấy: noise bị bỏ qua và cluster_id giữ trống.</span></li>
+  <li><strong>Đặt tên cụm.</strong> Một lần gọi LLM (<code>name_cluster</code>) với tối đa 5 trích đoạn mỗi cụm, lấy từ <code>feedback_text</code> đã che (cắt 200 ký tự). LLM lỗi thì dùng tên dự phòng (<code>_fallback_name</code>). Không có cụm nào thì bỏ hẳn bước gọi LLM.</li>
+  <li><strong>Ghi một lượt.</strong> Trong một transaction ngắn: xóa <code>cluster_id</code> cũ của product, dọn cụm cũ, tạo <code>Cluster</code> mới kèm <code>compute_trend</code>, gán thành viên, commit. Lỗi giữa chừng thì rollback về như cũ, nên chạy lại bao nhiêu lần cũng an toàn (idempotent).</li>
+</ol>
+<p><strong>Công thức xu hướng</strong> (<code>compute_trend</code>, dòng 317):</p>
+<table>
+  <tr><th>Chỉ số</th><th>Công thức</th></tr>
+  <tr><td><code>growth_ratio</code></td><td>(số feedback cụm kỳ nay ÷ tổng feedback của product kỳ nay) ÷ (số kỳ trước ÷ tổng kỳ trước). Chặn trần 9,99. Kỳ trước = 0 mà kỳ nay &gt; 0 thì 9,99.</td></tr>
+  <tr><td><code>is_spike</code></td><td>có ratio, kỳ nay ≥ 5, ratio ≥ 2,0</td></tr>
+  <tr><td><code>is_emerging</code></td><td>kỳ trước = 0 và kỳ nay ≥ 3</td></tr>
+  <tr><td><code>suggested_priority</code></td><td>0,5 × min(số thành viên ÷ 50, 1) + 0,3 × (spike hoặc emerging) + 0,2 × (tỷ lệ severity high/critical)</td></tr>
+</table>
+<p>Tại sao chia cho tổng? Nếu cả sản phẩm tự nhiên có gấp đôi feedback mà cụm cũng gấp đôi, đó không phải vấn đề đang bùng lên. Cách chuẩn hóa này theo mục 2.4.2.3 của khóa luận (ghi trong <code>compute_trend</code>).</p>
+
+<h2>4 · Tới lượt bạn</h2>
+<p class="bridge">Bạn tính tay ba ví dụ, giống GP-0005 và nhóm "bot lặp câu trả lời".</p>
+<div class="task">
+  <p><strong>Bài 1: Mới nổi hay tăng vọt?</strong></p>
+  <ol class="steps">
+    <li>Cụm "bot lặp câu trả lời": 30 ngày gần đây 6 review, 30 ngày trước đó 0 review.</li>
+    <li>Tính <code>growth_ratio</code>, <code>is_emerging</code>, <code>is_spike</code>.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> ba giá trị đúng.</p>
+  <details><summary>Đáp án</summary><p><code>growth_ratio</code> = 9,99 (kỳ trước bằng 0). <code>is_emerging</code> = true (kỳ trước 0, kỳ nay 6 ≥ 3). <code>is_spike</code> = false vì không có ratio hợp lệ khi chia cho 0.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 2: Chuẩn hóa theo tổng</strong></p>
+  <ol class="steps">
+    <li>Cụm có 8 review kỳ nay, 4 review kỳ trước. Cả product có 40 review kỳ nay và 20 review kỳ trước.</li>
+    <li>Tính <code>growth_ratio</code> có chuẩn hóa. Cụm có phải spike không?</li>
+  </ol>
+  <p><strong>Xong khi:</strong> bạn so sánh được với cách tính thô.</p>
+  <details><summary>Đáp án</summary><p>(8÷40) ÷ (4÷20) = 0,2 ÷ 0,2 = 1,0, không phải spike. Cách thô 8÷4 = 2,0 sẽ báo spike sai, vì cả sản phẩm cũng tăng gấp đôi.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 3: Điểm ưu tiên</strong></p>
+  <ol class="steps">
+    <li>Cụm có 25 thành viên, là spike, trong đó 5 thành viên có severity high hoặc critical.</li>
+    <li>Tính <code>suggested_priority</code>.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> ra đúng số, làm tròn 2 chữ số.</p>
+  <details><summary>Đáp án</summary><p>0,5×(25÷50) = 0,25; 0,3×1 = 0,30; 0,2×(5÷25) = 0,04. Tổng = 0,59.</p></details>
+</div>
+
+<h2>5 · Kiểm tra nhanh</h2>
+<p class="bridge">Từ trí nhớ nhé.</p>
+<div class="quiz">
+  <p class="q">Hội đồng hỏi: "Vì sao dùng HDBSCAN mà không dùng k-means?"</p>
+  <button data-correct>Không biết trước số cụm, và HDBSCAN cho phép điểm lạc lõng là noise</button>
+  <button>Vì k-means không chạy được trên vector 1536 chiều</button>
+  <button>Vì HDBSCAN luôn cho nhiều cụm hơn</button>
+  <p class="why" hidden>Spike S4 (decisions.md 2026-08-24): 3/3 cụm đúng, noise 7,5–8,5% so với 10% thực, fit 0,165 giây. K-means ép mọi điểm vào một cụm.</p>
+</div>
+<div class="quiz">
+  <p class="q">Chạy gom cụm trên 25 feedback chỉ ra 0 cụm, 100% noise. Hệ thống đã sai?</p>
+  <button data-correct>Không: dữ liệu thật sự không có nhóm dày, và hệ thống không "ép" ra cụm</button>
+  <button>Có: phải hạ ngưỡng giống nhau xuống 0,5 cho tới khi ra cụm</button>
+  <button>Có: bắt buộc phải đổi sang thuật toán khác</button>
+  <p class="why" hidden>decisions.md 2026-08-26: độ giống trung vị 0,32, phân vị 99 chỉ 0,65. Hạ ngưỡng để ép ra cụm là "tự lừa dối số liệu".</p>
+</div>
+<div class="quiz">
+  <p class="q">Vì sao <code>clusters</code> không có cột <code>product_id</code> mà vẫn tách được theo sản phẩm?</p>
+  <button data-correct>Cụm chỉ được tạo từ feedback của một product, và thành viên nối qua feedback.cluster_id</button>
+  <button>Vì mọi sản phẩm dùng chung một cụm</button>
+  <button>Vì product_id được lưu trong tên cụm</button>
+  <p class="why" hidden>Từ 2026-11-05 clustering chạy theo từng product (<code>run_clustering(db, product_id)</code>); trước đó cụm bị trộn giữa các product.</p>
+</div>
+<div class="quiz">
+  <p class="q">Kỳ trước 4, kỳ nay 8 review (cụm). Cả product cũng gấp đôi. Cụm này có spike?</p>
+  <button data-correct>Không, vì tỷ trọng của cụm không đổi</button>
+  <button>Có, vì tăng gấp 2 lần</button>
+  <button>Có, vì kỳ nay ≥ 5</button>
+  <p class="why" hidden>growth_ratio chuẩn hóa bằng 1,0, dưới ngưỡng 2,0, nên is_spike = false.</p>
+</div>
+
+<h2>6 · Tổng kết</h2>
+<p class="bridge">Chặng LISTEN đến đây là xong.</p>
+<ul>
+  <li>Cụm = vùng dày trong không gian embedding, tìm bằng HDBSCAN cosine; noise để trống cụm.</li>
+  <li>Xu hướng = so hai cửa sổ 30 ngày, chuẩn hóa theo tổng feedback của product.</li>
+  <li>Chạy theo product, idempotent, và trung thực khi dữ liệu không có cụm.</li>
+</ul>
+<div class="example defense">
+  <p><strong>Câu hỏi hội đồng:</strong> "Tập demo của em nhỏ. Kết quả gom cụm có đáng tin không?"</p>
+  <p><strong>Trả lời mẫu:</strong> "Em thừa nhận dữ liệu demo chỉ vài chục đến 131 dòng. Trên 25 dòng đầu, HDBSCAN trả 0 cụm và em ghi lại trung thực thay vì hạ ngưỡng để ép ra kết quả (decisions.md 2026-08-26). Ở lần e2e 2026-10-02 với 121 dòng có embedding, em phải chỉnh <code>CLUSTER_MIN_SIZE</code> từ 10 xuống 4 mới ra 2 cụm (24 và 11 thành viên). Vậy ngưỡng này phụ thuộc quy mô dữ liệu và là tham số cần chỉnh theo từng product. Em chưa nói chuyện mở rộng quy mô lớn."</p>
+</div>
+<p><strong>Bài sau:</strong> chặng LISTEN kết thúc: dữ liệu đã được hiểu và gom nhóm. Bài 6 mở chặng UNDERSTAND: một agent LangGraph tự điều tra cụm "bot lặp câu trả lời" và dừng ở Gate G2 chờ người duyệt.</p>
+<p><small><strong>Đọc thêm:</strong> <a href="https://scikit-learn.org/stable/modules/clustering.html#hdbscan">scikit-learn — HDBSCAN</a>.<br>
+Nguồn: [1] scikit-learn docs. · decisions.md 2026-08-24 (S4), 2026-08-26, 2026-11-05. Hỏi tôi bất cứ điều gì về bài này.</small></p>
+
+<nav class="links">
+  <a href="0004-gan-nhan-embedding.html">← Bài 4: Gắn nhãn và embedding</a>
+  <a href="../reference/phao-bao-ve.html">Phao bảo vệ</a>
+  <a href="0006-agent-understand.html">Bài 6: Agent UNDERSTAND →</a>
+</nav>
+
+</main>
+<script>
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var btns = [].slice.call(q.querySelectorAll('button'));
+  var why = q.querySelector('.why');
+  for (var i = btns.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = btns[i]; btns[i] = btns[j]; btns[j] = t;
+  }
+  btns.forEach(function (b) { q.insertBefore(b, why); });
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.hasAttribute('data-correct')) {
+        b.classList.add('right');
+        btns.forEach(function (x) { x.disabled = true; });
+        if (why) why.hidden = false;
+      } else {
+        b.classList.add('wrong');
+        b.disabled = true;
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

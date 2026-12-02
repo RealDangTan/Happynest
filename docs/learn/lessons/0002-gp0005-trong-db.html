@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 2: GP-0005 trong database</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b636e;--line:#e4e1da;--bg:#fbfaf7;--card:#fff;--accent:#2f6f5e;--soft:#eaf3ef;--good:#2e7d4f;--bad:#b3412e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Georgia,"Iowan Old Style",serif}
+main{max-width:680px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.85rem;line-height:1.2;margin:.2em 0 .5em}
+h2{font:700 1rem/1.3 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:2.6em 0 .3em}
+.meta,small,.tracker{font:14px/1.5 system-ui,sans-serif;color:var(--muted)}
+.tracker{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.tracker a,.tracker span{min-width:30px;text-align:center;padding:2px 8px;border:1px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
+.tracker .done{background:var(--soft)}
+.tracker .now{background:var(--accent);border-color:var(--accent);color:#fff}
+.bridge{font-style:italic;color:var(--muted);margin-top:0}
+.goal,.example,.task,.quiz{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:14px 0}
+.goal>:first-child,.example>:first-child,.task>:first-child,.quiz>:first-child{margin-top:0}
+.goal>:last-child,.example>:last-child,.task>:last-child,.quiz>:last-child{margin-bottom:0}
+.goal{border-left:4px solid var(--accent)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+.compare>*{margin:0;padding:8px 12px;background:var(--card);font-size:16px;line-height:1.45}
+.compare>small{background:var(--soft);font:600 13px/1.4 system-ui,sans-serif;color:var(--muted)}
+.term{font-weight:700;border-bottom:2px dotted var(--accent)}
+ol.steps{padding-left:1.3em} ol.steps li{margin:.5em 0}
+.see{display:block;font-size:16px;color:var(--good)}
+details{background:var(--soft);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font:600 15px system-ui,sans-serif}
+.quiz .q{font-weight:600}
+.quiz button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.quiz button.right{border-color:var(--good);background:#e6f3ea}
+.quiz button.wrong{border-color:var(--bad);background:#f8e8e4;text-decoration:line-through}
+.why{font-size:16px;color:var(--muted)}
+pre,code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:6px}
+pre{padding:12px;overflow-x:auto} code{padding:1px 4px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font:15px/1.45 system-ui,sans-serif;margin:14px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--card)}
+th{background:var(--soft);font-weight:600}
+.example.defense{border-left:4px solid #b8892e}
+nav.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:2.4em;font:15px system-ui,sans-serif}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<nav class="tracker" aria-label="Lộ trình">
+  <a class="done" href="0001-kien-truc-2-phut.html">1</a><span class="now">2</span><a href="0003-nhap-file-che-pii.html">3</a><a href="0004-gan-nhan-embedding.html">4</a><a href="0005-gom-cum.html">5</a><a href="0006-agent-understand.html">6</a><a href="0007-act-ma-tran.html">7</a><a href="0008-man-hinh-toi-db.html">8</a>
+</nav>
+<p class="meta">Chặng 1: Bản đồ · Bài 2/8 · khoảng 30 phút</p>
+<h1>Chỉ ra GP-0005 nằm ở cột nào của bảng <code>feedback</code></h1>
+<p class="bridge">Bài 1 cho bạn bản đồ 4 khối. Hôm nay bạn mở khối kho: bảng <code>feedback</code>, nơi GP-0005 sống suốt hành trình.</p>
+<div class="goal">
+  <strong>Học xong, bạn có thể:</strong> chỉ ra GP-0005 nằm ở cột nào sau mỗi chặng, và vẽ bảng <code>feedback</code> cùng các bảng nối với nó.<br>
+  <strong>Chuẩn bị:</strong> mở <code>backend/app/models/feedback.py</code> trong VS Code.
+</div>
+
+<h2>1 · Vấn đề</h2>
+<p class="bridge">Hội đồng thích hỏi về dữ liệu, vì dữ liệu là nền của mọi thứ.</p>
+<div class="example">
+  <p>Một thầy hỏi: <em>"Tại sao bảng của em có cả <code>raw_content</code> lẫn <code>feedback_text</code>? Và vì sao sentiment, severity không có cột riêng?"</em></p>
+  <p>Bạn mở bảng <code>feedback</code> và thấy hơn 20 cột, ba cột kiểu JSONB, một cột kiểu vector. Nếu chưa biết cột nào do chặng nào ghi, bạn sẽ trả lời mơ hồ.</p>
+</div>
+
+<h2>2 · Ý tưởng</h2>
+<p class="bridge">Để trả lời, hãy nghĩ bảng <code>feedback</code> như một hồ sơ bệnh án: mỗi bệnh nhân một tờ, và mỗi chặng điền thêm một ngăn.</p>
+<div class="compare">
+  <small>Hồ sơ bệnh án</small><small>Bảng <code>feedback</code></small>
+  <p>Tờ gốc có tên thật, khóa trong tủ</p><p><code>raw_content</code> — nguyên văn GP-0005, không bao giờ ra khỏi biên sanitize</p>
+  <p>Bản photo đã bôi đen tên, số điện thoại</p><p><code>feedback_text</code> — bản đã che; chỉ bản này được gửi cho LLM</p>
+  <p>Ngăn "thông tin hành chính" (tuổi, quê quán)</p><p><code>data</code> — chiều phân tích của sản phẩm (ví dụ <code>app_version</code>)</p>
+  <p>Ngăn "ghi chú riêng của phòng khám"</p><p><code>source_meta</code> — chỉ có nghĩa ở nguồn gốc (ví dụ <code>ticket_status</code>)</p>
+  <p>Ngăn "bác sĩ ghi sau khi khám"</p><p><code>ai_analysis</code> — AI ghi: topics, sentiment, severity…</p>
+  <p>Mã vạch để tìm hồ sơ giống nhau</p><p><code>embedding</code> — dãy 1536 số biểu diễn nghĩa của câu</p>
+  <p>Nhãn "thuộc nhóm bệnh nào"</p><p><code>cluster_id</code> — cụm của GP-0005 (hoặc trống)</p>
+</div>
+<p>Ba thuật ngữ mới hôm nay:</p>
+<ul>
+  <li><span class="term">JSONB</span>: kiểu cột của PostgreSQL chứa một khối JSON linh hoạt, vẫn truy vấn được bên trong. <sup><a href="https://www.postgresql.org/docs/current/datatype-json.html">[1]</a></sup></li>
+  <li><span class="term">Biên sanitize</span> (PII boundary): ranh giới trong code. Dữ liệu thô ở trong, chỉ bản đã che được đi ra ngoài (tới LLM, log, giao diện).</li>
+  <li><span class="term">Embedding</span>: dãy số đại diện cho nghĩa của một câu; câu nghĩa gần nhau thì dãy số gần nhau. Bài 4 sẽ đi sâu.</li>
+</ul>
+<p><small>Chỗ so sánh không khớp: tờ gốc bệnh án thật không bị xóa. Ở HappyNest, <code>raw_content</code> vẫn nằm trong DB; quy tắc là code không được đọc nó để gửi đi đâu, vì không có thứ kỹ thuật nào chặn cứng, đó là kỷ luật của code (ghi rõ trong docstring ở <code>llm_client.py</code>).</small></p>
+
+<h2>3 · Xem làm mẫu</h2>
+<p class="bridge">Giờ nhìn GP-0005 trong bảng, theo thời gian: mỗi chặng điền thêm gì.</p>
+<ol class="steps">
+  <li><strong>Mở</strong> <code>backend/app/models/feedback.py</code> dòng 54–83. Đọc từng nhóm cột: PII (54–60), ba JSONB (62–70), embedding (72–75), <code>cluster_id</code> (82).</li>
+  <li><strong>Đối chiếu</strong> bảng dưới: đây là GP-0005 sau từng chặng.
+    <span class="see">Bạn sẽ thấy: mỗi chặng chỉ điền thêm cột, không sửa cột cũ.</span></li>
+</ol>
+<table>
+  <tr><th>Sau chặng</th><th>Cột được điền cho GP-0005</th></tr>
+  <tr><td>Import (Gate G1)</td><td><code>source_record_id</code> = "GP-0005" · <code>occurred_at</code> = 2026-08-06 · <code>raw_content</code> = nguyên văn · <code>feedback_text</code> = "Tôi gõ số điện thoại &lt;PHONE_NUMBER&gt; vào chat…" · <code>pii_detected</code> = true · <code>data</code> (ví dụ <code>app_version</code> "2.4.1")</td></tr>
+  <tr><td>Analysis run</td><td><code>ai_analysis</code> (JSON nhãn) · <code>embedding</code> + <code>embedding_model</code> + <code>embedding_dim</code> · <code>analysis_run_id</code></td></tr>
+  <tr><td>Clustering</td><td><code>cluster_id</code> = id của cụm; hoặc vẫn trống nếu là noise</td></tr>
+</table>
+<p><small>Cột <code>data</code> phụ thuộc cách duyệt mapping ở Gate G1, nên "app_version" chỉ là ví dụ điển hình. Ba chặng này là nội dung bài 3, 4 và 5.</small></p>
+<ol class="steps" start="3">
+  <li><strong>Nhớ quy tắc</strong> ở dòng 69 của model: "đã xử lý" nghĩa là <code>ai_analysis IS NOT NULL</code>. Bài 4 sẽ thấy <code>analysis_runner</code> dùng đúng quy tắc này để tìm việc còn dở.</li>
+  <li><strong>Mở</strong> các file trong <code>backend/app/models/</code>: có 15 bảng. Bảng dưới là các khóa ngoại (foreign key) chính, đã đối chiếu với code:
+<pre>users ──&lt; products (owner_id)
+products ──&lt; product_schemas · taxonomies · imports · feedback · insights · evidence · decision_logs
+imports  ──&lt; analysis_runs (import_id) ──&lt; feedback (analysis_run_id)
+analysis_runs ──&lt; llm_call_logs · evidence · insights
+clusters ──&lt; feedback (cluster_id)       ← clusters không có product_id
+insights ──&lt; insight_reviews (+ reviewer → users) · actions ──&lt; impact_checks</pre>
+  </li>
+</ol>
+
+<h2>4 · Tới lượt bạn</h2>
+<p class="bridge">Bây giờ bạn tự xếp dữ liệu vào đúng ngăn.</p>
+<div class="task">
+  <p><strong>Bài 1: Ngăn nào?</strong></p>
+  <ol class="steps">
+    <li>Cho 5 thông tin của một review: (a) "Version 2.4.1" (b) "Developer reply: đã hoàn tiền" (c) sentiment = negative (d) nguyên văn có email thật (e) vector 1536 số.</li>
+    <li>Ghi cột đích cho từng thông tin.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> mỗi thông tin có đúng một cột.</p>
+  <details><summary>Gợi ý</summary><p>Hỏi: ai ghi? Nguồn gốc hay AI? Thông tin có ý nghĩa khi đổi nguồn không?</p></details>
+  <details><summary>Đáp án</summary><p>(a) <code>data</code> (b) <code>source_meta</code> (nghĩa chỉ trong nguồn này) (c) <code>ai_analysis</code> (d) <code>raw_content</code> (e) <code>embedding</code>.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 2: Tìm việc còn dở</strong></p>
+  <ol class="steps">
+    <li>Mở <code>backend/app/jobs/analysis_runner.py</code>, tìm hàm <code>_pending_items</code> (dòng 66).</li>
+    <li>Đọc điều kiện <code>.where(...)</code> và trả lời: hàm lấy những feedback nào?</li>
+  </ol>
+  <p><strong>Xong khi:</strong> bạn nói được điều kiện bằng lời, không đọc nguyên code.</p>
+  <details><summary>Đáp án</summary><p>Những dòng đã được claim bởi run này (<code>analysis_run_id == run_id</code>) mà chưa có kết quả (<code>ai_analysis IS NULL</code>). Vì vậy run bị ngắt giữa chừng thì chạy lại chỉ làm phần còn dở, không trả tiền hai lần.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 3: Vẽ lại trong 3 phút</strong></p>
+  <ol class="steps">
+    <li>Úp màn hình. Vẽ bảng <code>feedback</code> ở giữa, 4 bảng nối trực tiếp với nó.</li>
+    <li>Bên cạnh, liệt kê 3 nhóm cột: PII, JSONB, vector.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> có <code>products</code>, <code>imports</code>, <code>analysis_runs</code>, <code>clusters</code>.</p>
+</div>
+
+<h2>5 · Kiểm tra nhanh</h2>
+<p class="bridge">Từ trí nhớ nhé.</p>
+<div class="quiz">
+  <p class="q">Cột nào được phép đi vào prompt gửi cho LLM?</p>
+  <button data-correct>feedback_text — bản đã che PII</button>
+  <button>raw_content — vì nó đầy đủ nhất</button>
+  <button>Cả hai, miễn là có mã hóa đường truyền</button>
+  <p class="why" hidden>Quy tắc biên sanitize: chỉ text đã che mới đi ra ngoài (docstring đầu <code>llm_client.py</code> và <code>enricher.py</code>).</p>
+</div>
+<div class="quiz">
+  <p class="q">Feedback có <code>cluster_id</code> trống. Điều đó có thể nghĩa là gì?</p>
+  <button data-correct>Chưa gom cụm, hoặc bị HDBSCAN xếp vào noise</button>
+  <button>Feedback đó đã bị xóa khỏi hệ thống</button>
+  <button>Embedding của nó bị lỗi nên tạo lại sau</button>
+  <p class="why" hidden>Noise của HDBSCAN (nhãn −1) được giữ là NULL, theo comment ở model dòng 81.</p>
+</div>
+<div class="quiz">
+  <p class="q">Hệ thống biết một feedback "đã phân tích xong" nhờ dấu hiệu nào?</p>
+  <button data-correct>ai_analysis không còn trống</button>
+  <button>cluster_id đã có giá trị</button>
+  <button>pii_detected bằng true</button>
+  <p class="why" hidden>Comment ở model dòng 69 và điều kiện <code>ai_analysis.is_(None)</code> trong <code>analysis_runner.py</code>.</p>
+</div>
+<div class="quiz">
+  <p class="q">Vì sao mỗi vector lưu kèm <code>embedding_model</code> và <code>embedding_dim</code>?</p>
+  <button data-correct>Vector từ hai model khác nhau không so sánh được, nên phải biết model nào tạo ra</button>
+  <button>Để Supabase tính tiền lưu trữ theo model</button>
+  <button>Để hiển thị tên model trên giao diện</button>
+  <p class="why" hidden>Hàm <code>store_embedding</code> ghi cả ba cột cùng lúc và từ chối vector sai số chiều (<code>embedder.py</code> dòng 152).</p>
+</div>
+
+<h2>6 · Tổng kết</h2>
+<p class="bridge">Bạn đã nhìn xong cái kho.</p>
+<ul>
+  <li><code>raw_content</code> giữ kín; <code>feedback_text</code> là bản che, đi ra ngoài.</li>
+  <li>Ba ngăn JSONB: <code>data</code> (chiều sản phẩm), <code>source_meta</code> (riêng nguồn), <code>ai_analysis</code> (AI ghi).</li>
+  <li>Mỗi chặng chỉ điền thêm cột: import → analysis → clustering.</li>
+</ul>
+<div class="example defense">
+  <p><strong>Câu hỏi hội đồng:</strong> "Sao không tạo cột riêng cho từng thuộc tính, mà dùng JSONB?"</p>
+  <p><strong>Trả lời mẫu:</strong> "Mỗi sản phẩm có file CSV với cột khác nhau, nên schema không cố định được. Em chia thành ba vùng JSONB: <code>data</code>, <code>source_meta</code>, <code>ai_analysis</code>, có quy tắc không trộn lẫn. Đổi lại, kiểu dữ liệu không do database giữ nên em kiểm tra bằng Pydantic ở tầng ứng dụng. Em đã gặp một lỗi cụ thể: JSON <code>null</code> khác SQL NULL, gây hỏng truy vấn, và đã ghi vào decisions.md ngày 2026-10-23." <small>(Quyết định đổi cấu trúc: decisions.md 2026-08-28.)</small></p>
+</div>
+<p><strong>Bài sau:</strong> bạn biết GP-0005 nằm ở đâu. Bài 3 xem nó đi vào bảng thế nào: từ CSV, qua Gate G1, tới lúc số điện thoại bị che.</p>
+<p><small><strong>Đọc thêm:</strong> <a href="https://www.postgresql.org/docs/current/datatype-json.html">PostgreSQL — kiểu JSON/JSONB</a>.<br>
+Nguồn: [1] PostgreSQL docs, JSON types. · Cấu trúc bảng: <code>backend/app/models/</code>. Hỏi tôi bất cứ điều gì về bài này.</small></p>
+
+<nav class="links">
+  <a href="0001-kien-truc-2-phut.html">← Bài 1: Kiến trúc trong 2 phút</a>
+  <a href="../reference/phao-bao-ve.html">Phao bảo vệ</a>
+  <a href="0003-nhap-file-che-pii.html">Bài 3: Nhập file và che PII →</a>
+</nav>
+
+</main>
+<script>
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var btns = [].slice.call(q.querySelectorAll('button'));
+  var why = q.querySelector('.why');
+  for (var i = btns.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = btns[i]; btns[i] = btns[j]; btns[j] = t;
+  }
+  btns.forEach(function (b) { q.insertBefore(b, why); });
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.hasAttribute('data-correct')) {
+        b.classList.add('right');
+        btns.forEach(function (x) { x.disabled = true; });
+        if (why) why.hidden = false;
+      } else {
+        b.classList.add('wrong');
+        b.disabled = true;
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

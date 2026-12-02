@@ -1,0 +1,238 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 8: Từ màn hình tới bảng DB</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b636e;--line:#e4e1da;--bg:#fbfaf7;--card:#fff;--accent:#2f6f5e;--soft:#eaf3ef;--good:#2e7d4f;--bad:#b3412e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Georgia,"Iowan Old Style",serif}
+main{max-width:680px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.85rem;line-height:1.2;margin:.2em 0 .5em}
+h2{font:700 1rem/1.3 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:2.6em 0 .3em}
+.meta,small,.tracker{font:14px/1.5 system-ui,sans-serif;color:var(--muted)}
+.tracker{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.tracker a,.tracker span{min-width:30px;text-align:center;padding:2px 8px;border:1px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
+.tracker .done{background:var(--soft)}
+.tracker .now{background:var(--accent);border-color:var(--accent);color:#fff}
+.bridge{font-style:italic;color:var(--muted);margin-top:0}
+.goal,.example,.task,.quiz{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:14px 0}
+.goal>:first-child,.example>:first-child,.task>:first-child,.quiz>:first-child{margin-top:0}
+.goal>:last-child,.example>:last-child,.task>:last-child,.quiz>:last-child{margin-bottom:0}
+.goal{border-left:4px solid var(--accent)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+.compare>*{margin:0;padding:8px 12px;background:var(--card);font-size:16px;line-height:1.45}
+.compare>small{background:var(--soft);font:600 13px/1.4 system-ui,sans-serif;color:var(--muted)}
+.term{font-weight:700;border-bottom:2px dotted var(--accent)}
+ol.steps{padding-left:1.3em} ol.steps li{margin:.5em 0}
+.see{display:block;font-size:16px;color:var(--good)}
+details{background:var(--soft);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font:600 15px system-ui,sans-serif}
+.quiz .q{font-weight:600}
+.quiz button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.quiz button.right{border-color:var(--good);background:#e6f3ea}
+.quiz button.wrong{border-color:var(--bad);background:#f8e8e4;text-decoration:line-through}
+.why{font-size:16px;color:var(--muted)}
+pre,code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:6px}
+pre{padding:12px;overflow-x:auto} code{padding:1px 4px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font:15px/1.45 system-ui,sans-serif;margin:14px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--card)}
+th{background:var(--soft);font-weight:600}
+.example.defense{border-left:4px solid #b8892e}
+nav.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:2.4em;font:15px system-ui,sans-serif}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<nav class="tracker" aria-label="Lộ trình">
+  <a class="done" href="0001-kien-truc-2-phut.html">1</a><a class="done" href="0002-gp0005-trong-db.html">2</a><a class="done" href="0003-nhap-file-che-pii.html">3</a><a class="done" href="0004-gan-nhan-embedding.html">4</a><a class="done" href="0005-gom-cum.html">5</a><a class="done" href="0006-agent-understand.html">6</a><a class="done" href="0007-act-ma-tran.html">7</a><span class="now">8</span>
+</nav>
+<p class="meta">Chặng 4: Giao diện và bảo vệ · Bài 8/8 · khoảng 35 phút</p>
+<h1>Lần ngược từ màn hình tới bảng DB, rồi bảo vệ thử 15 câu</h1>
+<p class="bridge">Bảy bài trước bạn đi từ dưới lên: dữ liệu, pipeline, agent. Bài cuối đi ngược lại từ cái hội đồng nhìn thấy: màn hình.</p>
+<div class="goal">
+  <strong>Học xong, bạn có thể:</strong> chỉ vào bất kỳ màn hình nào và nói nó gọi hook nào, API nào, ghi bảng nào; rồi trả lời 15 câu bảo vệ thử.<br>
+  <strong>Chuẩn bị:</strong> bài 1 đến 7 đã đọc; mở <code>frontend/lib/navigation.ts</code>; điện thoại để ghi âm.
+</div>
+
+<h2>1 · Vấn đề</h2>
+<p class="bridge">Trong buổi bảo vệ, hội đồng thường bấm vào demo rồi hỏi ngược.</p>
+<div class="example">
+  <p>Thầy chỉ vào trang Ma trận và hỏi: <em>"Em sửa điểm impact ở đây thì chuyện gì xảy ra trong hệ thống? Dữ liệu nằm ở bảng nào?"</em></p>
+  <p>Bạn đã biết backend. Giờ cần nối nó với màn hình trong vài giây, không cần mở code.</p>
+</div>
+
+<h2>2 · Ý tưởng</h2>
+<p class="bridge">Mọi màn hình đều đi theo cùng một đường ống, nên chỉ cần thuộc đường ống và bảng tra cứu.</p>
+<pre>màn hình (app/(app)/*/page.tsx)
+  → hook TanStack Query (hooks/use-*.ts)
+  → apiFetch (lib/api.ts)
+  → proxy next.config.ts  → router FastAPI (routes/*.py)
+  → service → bảng DB</pre>
+<p><span class="term">TanStack Query</span> là thư viện lo việc gọi API từ React: lưu kết quả vào bộ nhớ đệm, gọi lại khi cần, và hỏi lại theo chu kỳ (<code>refetchInterval</code>) để theo dõi tiến độ run. <sup><a href="https://tanstack.com/query/latest/docs/framework/react/overview">[1]</a></sup> Bảng tra cứu 7 màn hình trên thanh điều hướng (<code>lib/navigation.ts</code>), gom theo 3 chặng:</p>
+<table>
+  <tr><th>Màn hình</th><th>Hook chính</th><th>API chính</th><th>Bảng DB</th></tr>
+  <tr><td><code>/importer</code> (LISTEN)</td><td><code>use-imports</code></td><td>POST <code>/api/imports</code>, <code>/mapping/proposal</code>, <code>/mapping/decision</code> (G1)</td><td><code>imports</code>, <code>feedback</code>, <code>decision_logs</code></td></tr>
+  <tr><td><code>/taxonomy</code> (LISTEN)</td><td><code>use-taxonomy</code></td><td><code>/api/taxonomies</code>, <code>/generate</code>, <code>/apply</code></td><td><code>taxonomies</code></td></tr>
+  <tr><td><code>/vault</code> (LISTEN)</td><td><code>use-feedbacks</code>, <code>use-analysis</code></td><td>GET <code>/api/feedbacks</code>, POST <code>/api/analysis/runs</code></td><td><code>feedback</code>, <code>analysis_runs</code>, <code>llm_call_logs</code></td></tr>
+  <tr><td><code>/data-graph</code> (UNDERSTAND)</td><td><code>use-agent</code></td><td>POST <code>/api/agent/runs</code>, <code>/runs/{id}/decision</code> (G2)</td><td><code>evidence</code>, <code>insights</code>, <code>insight_reviews</code></td></tr>
+  <tr><td><code>/reports</code> (UNDERSTAND)</td><td><code>use-insights</code></td><td>GET <code>/api/insights</code>, <code>/api/reports/summary</code></td><td><code>insights</code>, <code>feedback</code>, <code>clusters</code></td></tr>
+  <tr><td><code>/matrix</code> (ACT)</td><td><code>use-actions</code>, <code>use-insights</code></td><td>POST <code>/insights/{id}/actions/generate</code>, PATCH <code>/api/actions/{id}</code> (G3)</td><td><code>actions</code>, <code>decision_logs</code></td></tr>
+  <tr><td><code>/stakeholders</code> (ACT)</td><td><code>use-actions</code>, <code>use-insights</code></td><td>GET <code>/insights/{id}/actions</code></td><td><code>actions</code>, <code>insights</code></td></tr>
+</table>
+<p>Ngoài thanh điều hướng còn trang <code>/clusters</code>: <code>useRunClustering</code> gọi <code>POST /api/clusters/run</code> (bài 5). Ba "thứ đi khắp nơi" cần nhớ:</p>
+<ul>
+  <li><strong>Đăng nhập.</strong> JWT (HS256) nằm trong cookie <code>access_token</code> kiểu httpOnly, <code>SameSite=Lax</code>, <code>Secure</code> khi <code>APP_ENV=prod</code> (<code>routes/auth.py:77</code>). JavaScript không đọc được cookie này. <code>middleware.ts</code> điều hướng: có cookie → <code>/importer</code>, không có → <code>/landing</code>. Lỗi 401 từ API → <code>apiFetch</code> tự đăng xuất và về <code>/login</code>.</li>
+  <li><strong>Phân quyền dữ liệu.</strong> Mọi router (trừ auth) bắt buộc <code>get_current_user</code>; dữ liệu của một tài khoản được lọc bằng <code>owned_product_ids</code> / <code>product_or_404</code> (<code>api/deps.py</code>). Sản phẩm đang chọn ở giao diện lưu trong <code>localStorage</code> (<code>use-product.tsx</code>) chỉ là tiện lợi: sửa nó không cấp thêm quyền, vì server luôn kiểm quyền sở hữu.</li>
+  <li><strong>Chạy nền và hỏi lại.</strong> Import, analysis run, agent run đều chạy nền; giao diện hỏi lại bằng <code>refetchInterval</code> (<code>use-analysis.ts:24</code>, <code>use-agent.ts:33</code>) tới khi xong.</li>
+</ul>
+<p><small>Chỗ không khớp: bảng chỉ liệt kê API chính của mỗi màn hình. Màn hình còn gọi thêm các endpoint phụ (phân trang, bộ lọc, hủy run…). Đủ danh sách nằm ở <code>docs/api-checklist.md</code>.</small></p>
+
+<h2>3 · Xem làm mẫu</h2>
+<p class="bridge">Dùng đúng ví dụ của thầy: sửa điểm impact ở trang Ma trận (Gate G3).</p>
+<ol class="steps">
+  <li><strong>Màn hình.</strong> <code>app/(app)/matrix/page.tsx</code> dùng <code>useUpdateAction()</code> (dòng 224 và 539).</li>
+  <li><strong>Hook.</strong> <code>hooks/use-actions.ts:40</code>: <code>useUpdateAction</code> gọi <code>apiFetch</code> với <code>PATCH /api/actions/${actionId}</code>.</li>
+  <li><strong>Đường ống.</strong> <code>apiFetch</code> gửi cookie → proxy <code>next.config.ts</code> → <code>main.py</code> gắn router <code>actions</code>.</li>
+  <li><strong>Endpoint.</strong> <code>update_action</code> (<code>routes/actions.py:127</code>): ghi <code>human_impact</code>, tính lại điểm bằng <code>recompute_priority</code> (bài 7), che PII lý do sửa, rồi <code>log_decision</code>.</li>
+  <li><strong>Bảng DB.</strong> <code>actions</code> (cột <code>human_impact</code>, <code>priority_score</code>, <code>status</code>) và <code>decision_logs</code> (giá trị agent so với giá trị người).
+    <span class="see">Câu trả lời trong 15 giây: "Trang Ma trận gọi PATCH /api/actions, backend ghi giá trị của người vào cột human_*, tính lại điểm, và ghi một dòng vào decision_logs."</span></li>
+</ol>
+
+<h2>4 · Tới lượt bạn</h2>
+<p class="bridge">Hai bài lần ngược nhanh, rồi buổi bảo vệ thử.</p>
+<div class="task">
+  <p><strong>Bài 1: Nút "Hủy lượt phân tích"</strong></p>
+  <ol class="steps">
+    <li>Trong <code>hooks/use-analysis.ts</code>, tìm <code>useCancelRun</code> (dòng 104) và ghi đường dẫn API.</li>
+    <li>Trong <code>routes/analysis.py</code> và <code>analysis_runner.py</code>, tìm cột nào đánh dấu yêu cầu hủy và ai đọc nó.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> nêu được chuỗi nút → hook → API → cột DB → người đọc cột đó.</p>
+  <details><summary>Đáp án</summary><p><code>POST /api/analysis/runs/{id}/cancel</code> → cột <code>analysis_runs.cancel_requested_at</code>. <code>_run_analysis</code> đọc nó (hàm <code>should_stop</code> và <code>save</code>), dừng giao việc mới, để các việc đã bắt đầu chạy xong rồi nhả claim của mục chưa làm (<code>_release_unprocessed</code>).</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 2: Bảo vệ thử 15 câu</strong></p>
+  <ol class="steps">
+    <li>Bật ghi âm. Đọc từng câu hỏi bên dưới và trả lời thành tiếng, mỗi câu tối đa 40 giây.</li>
+    <li>Mở đáp án mẫu, chấm tự mình: đúng ý chính chưa? Đánh dấu câu nào còn ngập ngừng.</li>
+    <li>Ôn lại bài tương ứng cho các câu đánh dấu, rồi nói lại.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> bạn trả lời trôi chảy ít nhất 12 trên 15 câu mà không nhìn tài liệu.</p>
+</div>
+
+<table>
+  <tr><th>#</th><th>Câu hỏi hội đồng</th><th>Bài</th></tr>
+  <tr><td>1</td><td>Mô tả kiến trúc hệ thống trong 2 phút.</td><td>1</td></tr>
+  <tr><td>2</td><td>Đăng nhập và phân quyền dữ liệu hoạt động thế nào?</td><td>8</td></tr>
+  <tr><td>3</td><td>Vì sao dùng JSONB thay vì cột riêng?</td><td>2</td></tr>
+  <tr><td>4</td><td>LLM có nhìn thấy dữ liệu cá nhân không?</td><td>3</td></tr>
+  <tr><td>5</td><td>Presidio bắt tên người tiếng Việt chính xác đến đâu?</td><td>3</td></tr>
+  <tr><td>6</td><td>Vì sao upload xong không tự gọi LLM?</td><td>3</td></tr>
+  <tr><td>7</td><td>LLM trả JSON sai thì sao?</td><td>4</td></tr>
+  <tr><td>8</td><td>Em tin nhãn do LLM gắn đến mức nào?</td><td>4</td></tr>
+  <tr><td>9</td><td>Vì sao dùng HDBSCAN?</td><td>5</td></tr>
+  <tr><td>10</td><td>Dữ liệu nhỏ, gom cụm ra 0 cụm thì sao?</td><td>5</td></tr>
+  <tr><td>11</td><td>Làm sao biết một vấn đề "đang tăng"?</td><td>5</td></tr>
+  <tr><td>12</td><td>Agent có thể bịa insight không?</td><td>6</td></tr>
+  <tr><td>13</td><td>Vì sao dùng LangGraph, và interrupt là gì?</td><td>6</td></tr>
+  <tr><td>14</td><td>Điểm ưu tiên có khách quan không?</td><td>7</td></tr>
+  <tr><td>15</td><td>Giới hạn lớn nhất của hệ thống là gì?</td><td>2–7</td></tr>
+</table>
+<details><summary>Đáp án mẫu (mở sau khi đã trả lời)</summary>
+<ol>
+  <li>4 khối (Next.js, FastAPI, PostgreSQL + pgvector, LLM/embedding ngoài), proxy giữ same-origin; 3 chặng LISTEN → UNDERSTAND → ACT, mỗi chặng một cổng duyệt G1/G2/G3.</li>
+  <li>JWT trong cookie httpOnly (JS không đọc được), SameSite=Lax, Secure khi prod; mật khẩu băm Argon2; mọi router yêu cầu đăng nhập và lọc dữ liệu theo sản phẩm của chủ sở hữu (decisions.md 2026-10-22). Đăng nhập Google dùng OAuth Authorization Code (2026-10-23).</li>
+  <li>Mỗi sản phẩm có CSV với cột khác nhau nên schema không cố định; ba vùng <code>data</code>, <code>source_meta</code>, <code>ai_analysis</code>. Đổi lại phải kiểm kiểu ở tầng ứng dụng.</li>
+  <li>Không: chỉ <code>feedback_text</code> (đã che) và profile đã che đi ra ngoài; <code>raw_content</code> nằm sau biên sanitize.</li>
+  <li>Spike S1: email, điện thoại, CCCD, URL, IP 100%; tên người 66,7%. Có recognizer riêng cho định dạng Việt Nam và Stanza cho tên; thừa nhận tên người có thể lọt.</li>
+  <li>Gọi LLM tốn tiền: mapping là hành động trả phí bấm riêng; analysis có biên nhận chi phí và tối đa 100 mục mỗi lượt (decisions 2026-08-30).</li>
+  <li>Chuỗi json_schema → prompt-JSON → thử lại 1 lần → báo lỗi chỉ cho mục đó; run dừng khi quá nửa mục lỗi; mục xong không bị trả tiền lại.</li>
+  <li>Nhãn lấy từ taxonomy đóng, độ tin cậy dưới 0,60 → uncategorized; là đề xuất để tổng hợp xu hướng, không phải sự thật tuyệt đối; nêu giới hạn đo.</li>
+  <li>Không cần chọn trước số cụm, có noise cho điểm lạc lõng; spike S4 cho kết quả đúng 3/3 cụm, noise gần với thực.</li>
+  <li>HDBSCAN trả lời đúng thực tại dữ liệu; em ghi trung thực (2026-08-26) thay vì hạ ngưỡng để ép ra cụm; tham số <code>CLUSTER_MIN_SIZE</code> chỉnh theo quy mô.</li>
+  <li>So hai cửa sổ 30 ngày, chuẩn hóa theo tổng feedback của product; spike khi tỷ lệ ≥ 2 và kỳ nay ≥ 5; emerging khi kỳ trước = 0 và kỳ nay ≥ 3.</li>
+  <li>LLM chỉ chọn tool, không viết SQL; synthesizer chỉ trích evidence thật; luật dừng và ngân sách; phép đo hai kỳ bắt buộc cho câu hỏi xu hướng; người duyệt ở G2.</li>
+  <li>Cần vòng lặp có dừng chờ người và khôi phục sau khi tắt server; spike S5 xác nhận resume đúng 1 lần side effect. Interrupt lưu state vào Postgres rồi chờ lệnh tiếp tục.</li>
+  <li>Công thức tất định, trọng số chỉnh được, nhưng đầu vào là ước lượng của LLM và trọng số chưa kiểm chứng thực nghiệm; G3 cho người sửa, cả hai giá trị được ghi lại.</li>
+  <li>Dữ liệu demo nhỏ (khoảng 35 đến 131 dòng), nhãn chưa so với người gán trên tập lớn (nếu khóa luận không có số đo), phụ thuộc chất lượng và độ trễ của provider (một lần chạy 10/35 dòng lỗi JSON), tên người có thể lọt PII, đo hiệu quả chỉ là tương quan.</li>
+</ol>
+</details>
+
+<h2>5 · Kiểm tra nhanh</h2>
+<p class="bridge">Bốn câu cuối về phần giao diện, từ trí nhớ.</p>
+<div class="quiz">
+  <p class="q">Người dùng đã đăng nhập gõ trực tiếp <code>/landing</code>. Điều gì xảy ra?</p>
+  <button data-correct>Middleware thấy cookie access_token và chuyển về /importer</button>
+  <button>Trang landing hiện bình thường</button>
+  <button>Server trả lỗi 404</button>
+  <p class="why" hidden><code>middleware.ts</code>: có cookie và đường dẫn nằm trong <code>/login</code>, <code>/register</code>, <code>/landing</code> hoặc <code>/</code> → redirect <code>/importer</code>.</p>
+</div>
+<div class="quiz">
+  <p class="q">Một API trả 401 giữa phiên. Frontend làm gì?</p>
+  <button data-correct>apiFetch gọi đăng xuất rồi đưa về /login</button>
+  <button>Tự đăng nhập lại bằng mật khẩu đã lưu</button>
+  <button>Hiển thị toast và giữ nguyên trang</button>
+  <p class="why" hidden><code>lib/api.ts</code>: <code>expireSession()</code> gọi POST <code>/api/auth/logout</code> rồi <code>window.location.replace("/login")</code>.</p>
+</div>
+<div class="quiz">
+  <p class="q">Ai đó sửa <code>localStorage</code> để chọn sản phẩm của người khác. Có xem được dữ liệu không?</p>
+  <button data-correct>Không: server kiểm quyền sở hữu sản phẩm ở mỗi yêu cầu</button>
+  <button>Có, vì frontend tin giá trị trong localStorage</button>
+  <button>Có, nhưng chỉ xem được dữ liệu đã che PII</button>
+  <p class="why" hidden><code>product_or_404</code> và <code>owned_product_ids</code> chạy ở backend; localStorage chỉ nhớ lựa chọn giao diện.</p>
+</div>
+<div class="quiz">
+  <p class="q">Trang Ma trận gọi PATCH khi người sửa điểm. Bảng nào lưu "người đã đổi giá trị agent thành gì"?</p>
+  <button data-correct>actions (cột human_*) và decision_logs</button>
+  <button>insights và insight_reviews</button>
+  <button>imports và analysis_runs</button>
+  <p class="why" hidden><code>update_action</code> ghi <code>human_*</code> và gọi <code>log_decision(subject_type=action)</code>.</p>
+</div>
+
+<h2>6 · Tổng kết</h2>
+<p class="bridge">Bạn đã đi hết một vòng từ màn hình xuống bảng, và từ bảng ngược lên màn hình.</p>
+<ul>
+  <li>Đường ống chung: màn hình → hook → <code>apiFetch</code> → proxy → router → service → bảng.</li>
+  <li>Ba cổng duyệt có chỗ riêng trên giao diện: G1 ở <code>/importer</code>, G2 ở <code>/data-graph</code>, G3 ở <code>/matrix</code>.</li>
+  <li>Bảo mật: cookie httpOnly, kiểm quyền ở server, PII che trước khi ra khỏi biên.</li>
+</ul>
+<div class="example defense">
+  <p><strong>Lời khuyên cho buổi bảo vệ:</strong> nếu gặp câu chưa nhớ rõ, đừng đoán số liệu. Hãy nói: "Quyết định này em có ghi trong decisions.md ngày … và em xin phép trả lời đúng nội dung đã ghi". Nói thẳng giới hạn (dữ liệu demo nhỏ, nhãn chưa đo với người gán, phụ thuộc provider) thường được đánh giá cao hơn cố giấu chúng.</p>
+</div>
+<p><small><strong>Đọc thêm:</strong> <a href="../../api-checklist.md">docs/api-checklist.md</a>, danh sách đầy đủ các endpoint; <a href="../../sitemap-voc.md">docs/sitemap-voc.md</a>, sơ đồ màn hình.<br>
+Nguồn: [1] <a href="https://tanstack.com/query/latest/docs/framework/react/overview">TanStack Query — Overview</a>. · decisions.md mục 2026-10-22, 2026-10-23. Hỏi tôi bất cứ điều gì về bài này.</small></p>
+
+<nav class="links">
+  <a href="0007-act-ma-tran.html">← Bài 7: ACT và ma trận ưu tiên</a>
+  <a href="../reference/phao-bao-ve.html">Phao bảo vệ</a>
+  <span>(bài cuối) Chúc bảo vệ tốt</span>
+</nav>
+
+</main>
+<script>
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var btns = [].slice.call(q.querySelectorAll('button'));
+  var why = q.querySelector('.why');
+  for (var i = btns.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = btns[i]; btns[i] = btns[j]; btns[j] = t;
+  }
+  btns.forEach(function (b) { q.insertBefore(b, why); });
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.hasAttribute('data-correct')) {
+        b.classList.add('right');
+        btns.forEach(function (x) { x.disabled = true; });
+        if (why) why.hidden = false;
+      } else {
+        b.classList.add('wrong');
+        b.disabled = true;
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

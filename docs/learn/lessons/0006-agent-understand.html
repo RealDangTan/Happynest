@@ -1,0 +1,213 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 6: Agent UNDERSTAND</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b636e;--line:#e4e1da;--bg:#fbfaf7;--card:#fff;--accent:#2f6f5e;--soft:#eaf3ef;--good:#2e7d4f;--bad:#b3412e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Georgia,"Iowan Old Style",serif}
+main{max-width:680px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.85rem;line-height:1.2;margin:.2em 0 .5em}
+h2{font:700 1rem/1.3 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:2.6em 0 .3em}
+.meta,small,.tracker{font:14px/1.5 system-ui,sans-serif;color:var(--muted)}
+.tracker{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.tracker a,.tracker span{min-width:30px;text-align:center;padding:2px 8px;border:1px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
+.tracker .done{background:var(--soft)}
+.tracker .now{background:var(--accent);border-color:var(--accent);color:#fff}
+.bridge{font-style:italic;color:var(--muted);margin-top:0}
+.goal,.example,.task,.quiz{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:14px 0}
+.goal>:first-child,.example>:first-child,.task>:first-child,.quiz>:first-child{margin-top:0}
+.goal>:last-child,.example>:last-child,.task>:last-child,.quiz>:last-child{margin-bottom:0}
+.goal{border-left:4px solid var(--accent)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+.compare>*{margin:0;padding:8px 12px;background:var(--card);font-size:16px;line-height:1.45}
+.compare>small{background:var(--soft);font:600 13px/1.4 system-ui,sans-serif;color:var(--muted)}
+.term{font-weight:700;border-bottom:2px dotted var(--accent)}
+ol.steps{padding-left:1.3em} ol.steps li{margin:.5em 0}
+.see{display:block;font-size:16px;color:var(--good)}
+details{background:var(--soft);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font:600 15px system-ui,sans-serif}
+.quiz .q{font-weight:600}
+.quiz button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.quiz button.right{border-color:var(--good);background:#e6f3ea}
+.quiz button.wrong{border-color:var(--bad);background:#f8e8e4;text-decoration:line-through}
+.why{font-size:16px;color:var(--muted)}
+pre,code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:6px}
+pre{padding:12px;overflow-x:auto} code{padding:1px 4px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font:15px/1.45 system-ui,sans-serif;margin:14px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--card)}
+th{background:var(--soft);font-weight:600}
+.example.defense{border-left:4px solid #b8892e}
+nav.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:2.4em;font:15px system-ui,sans-serif}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<nav class="tracker" aria-label="Lộ trình">
+  <a class="done" href="0001-kien-truc-2-phut.html">1</a><a class="done" href="0002-gp0005-trong-db.html">2</a><a class="done" href="0003-nhap-file-che-pii.html">3</a><a class="done" href="0004-gan-nhan-embedding.html">4</a><a class="done" href="0005-gom-cum.html">5</a><span class="now">6</span><a href="0007-act-ma-tran.html">7</a><a href="0008-man-hinh-toi-db.html">8</a>
+</nav>
+<p class="meta">Chặng 3: UNDERSTAND và ACT · Bài 6/8 · khoảng 40 phút</p>
+<h1>Giải thích agent UNDERSTAND điều tra và dừng ở Gate G2</h1>
+<p class="bridge">Chặng LISTEN đã cho bạn dữ liệu có nhãn, có vector, có cụm. Hôm nay bạn mở chặng UNDERSTAND: một agent đọc dữ liệu đó để trả lời câu hỏi của người dùng.</p>
+<div class="goal">
+  <strong>Học xong, bạn có thể:</strong> vẽ đồ thị của agent, nêu các luật chặn nó chạy vô hạn hoặc bịa kết luận, và giải thích vì sao nó dừng chờ người ở Gate G2.<br>
+  <strong>Chuẩn bị:</strong> mở <code>backend/understand_agent/graph.py</code> và <code>nodes.py</code>.
+</div>
+
+<h2>1 · Vấn đề</h2>
+<p class="bridge">Từ đây, hội đồng hay hỏi về "agent", vì đó là điểm mới nhất của đề tài.</p>
+<div class="example">
+  <p>PM gõ: <em>"Vì sao phàn nàn về bot lặp câu trả lời tăng trong tuần này?"</em></p>
+  <p>Hội đồng hỏi: <em>"Agent của em khác gì hỏi ChatGPT một lần? Nó có chạy mãi không? Nó có thể bịa kết luận không?"</em></p>
+</div>
+
+<h2>2 · Ý tưởng</h2>
+<p class="bridge">Hãy nghĩ agent như một điều tra viên có hộp công cụ, một sổ bằng chứng và một sếp ký duyệt.</p>
+<div class="compare">
+  <small>Điều tra viên</small><small>Agent UNDERSTAND</small>
+  <p>Nghĩ xem bước tiếp theo làm gì</p><p>Node <code>planner</code> (LLM): chọn một <span class="term">tool</span> hoặc quyết định tổng hợp</p>
+  <p>Trợ lý chạy công cụ, ghi vào sổ</p><p>Node <code>dispatch</code>: chạy tool, ghi một dòng <span class="term">evidence</span> vào DB</p>
+  <p>Hỏi "đã đủ chứng cứ chưa?"</p><p>Node <code>evaluator</code> (LLM)</p>
+  <p>Viết báo cáo, chỉ dẫn số trang của chứng cứ</p><p>Node <code>synthesizer</code>: viết insight, chỉ được trích <code>evidence_id</code> có thật</p>
+  <p>Báo cáo chờ sếp ký</p><p>Node <code>persist_insight</code> gọi <span class="term">interrupt</span>: dừng hẳn, chờ Gate G2</p>
+</div>
+<p><span class="term">Tool</span> là một hàm phân tích có sẵn: 9 tool trong <code>app/analytics/tools.py:482</code>, như <code>aggregate_feedback</code> (đếm theo nhóm), <code>compare_periods</code> (so hai kỳ), <code>semantic_search</code> (tìm bằng vector), <code>inspect_cluster</code>. <span class="term">Evidence</span> là kết quả của một lần chạy tool, lưu thành dòng trong bảng <code>evidence</code>. <span class="term">Interrupt</span> là lệnh của LangGraph làm đồ thị dừng, lưu toàn bộ trạng thái vào Postgres và chờ lệnh tiếp tục. <sup><a href="https://docs.langchain.com/oss/python/langgraph/interrupts">[1]</a></sup></p>
+<p>Điểm quan trọng: LLM không viết SQL. Nó chỉ gửi tên tool và tham số; code kiểm tham số bằng Pydantic và tự dựng truy vấn. Tool lỗi thì thành một quan sát, đồ thị không sập.</p>
+<p><small>Chỗ so sánh không khớp: điều tra viên người tự biết khi nào nên dừng. Agent thì cần luật cứng bên ngoài LLM để dừng, nếu không nó có thể lặp lâu và tốn tiền.</small></p>
+
+<h2>3 · Xem làm mẫu</h2>
+<p class="bridge">Đi theo câu hỏi "vì sao phàn nàn tăng tuần này" qua đồ thị.</p>
+<pre>START → load_context → planner ─(tool)→ dispatch → evaluator → planner (vòng lặp)
+                         └(synthesize)→ synthesizer → persist_insight [INTERRUPT G2]
+                                                     → apply_decision ─(investigate_more)→ planner
+                                                                       └→ END</pre>
+<ol class="steps">
+  <li><strong>Bắt đầu.</strong> <code>POST /api/agent/runs</code> (<code>routes/agent.py:54</code>) gọi <code>start_understand_run</code> (<code>runner.py:37</code>): tạo một dòng <code>AnalysisRun</code>, mở một luồng nền chạy đồ thị, trả <code>run_id</code> ngay. Câu hỏi được che PII (<code>sanitize</code>) trước khi vào đồ thị.</li>
+  <li><strong>Nạp ngữ cảnh.</strong> <code>load_context</code> (<code>nodes.py:228</code>) lấy schema, độ phủ cột, taxonomy (slug + tên) và tối đa 5 cụm ưu tiên cao của product. Không dùng LLM.</li>
+  <li><strong>Bước đầu cứng.</strong> Ở <code>planner</code> (dòng 347), nếu chưa có evidence thì luôn chạy <code>aggregate_feedback(group_by=topic)</code>, không tốn lệnh LLM. Đây là quy tắc "aggregate first" (decisions.md 2026-11-05): nhìn phân bố trước, rồi mới khoan sâu.
+    <span class="see">Bạn sẽ thấy trong trace: <code>planner:decision source=rule:aggregate_first</code>.</span></li>
+  <li><strong>Chạy tool.</strong> <code>dispatch</code> (dòng 533) chạy tool trong registry với tham số đã kiểm, ghi <code>Evidence</code> (câu <code>statement</code> tối đa 12.000 ký tự).</li>
+  <li><strong>Thẩm định.</strong> <code>evaluator</code> (dòng 652) trả <code>sufficient_evidence</code>, mâu thuẫn và câu hỏi mới. Nếu câu hỏi nói về thay đổi theo thời gian mà chưa có <code>compare_periods</code>, một luật cứng buộc đo trước khi kết luận.</li>
+  <li><strong>Tổng hợp và dừng.</strong> <code>synthesizer</code> (dòng 722) viết insight có <code>finding</code> và <code>hypothesis</code> với độ tin cậy tách riêng. <code>persist_insight</code> (dòng 841) lưu insight với <code>status="pending"</code>, rồi <code>interrupt({... "options": ["approve","edit","investigate_more","reject"]})</code>.
+    <span class="see">Lúc này tiến trình có thể tắt hẳn: trạng thái nằm ở bảng checkpoint trong Postgres, <code>thread_id = understand-&lt;run_id&gt;</code>.</span></li>
+  <li><strong>Gate G2.</strong> <code>POST /api/agent/runs/{id}/decision</code> (<code>routes/agent.py:188</code>) → <code>resume_with_decision</code> (<code>runner.py:178</code>) → <code>Command(resume=...)</code>. <code>reviewer_id</code> lấy từ token, không tin client; lý do và bản sửa của người được che PII lại. <code>apply_decision</code> (dòng 919) đổi trạng thái insight, ghi <code>InsightReview</code> (bản gốc và bản sửa) và <code>decision_logs</code>.</li>
+</ol>
+<table>
+  <tr><th>Người chọn</th><th>Trạng thái insight</th><th>Sau đó</th></tr>
+  <tr><td><code>approve</code></td><td><code>approved</code></td><td>Run <code>completed</code>; ACT dùng được</td></tr>
+  <tr><td><code>edit</code></td><td><code>edited</code></td><td>Sửa title/finding, che lại, rồi như trên</td></tr>
+  <tr><td><code>reject</code></td><td><code>rejected</code></td><td>Run <code>completed</code>; ACT từ chối</td></tr>
+  <tr><td><code>investigate_more</code></td><td><code>investigating</code></td><td>Quay lại <code>planner</code> với lý do của người</td></tr>
+</table>
+
+<h2>4 · Tới lượt bạn</h2>
+<p class="bridge">Bạn áp các luật dừng lên ba tình huống.</p>
+<div class="task">
+  <p><strong>Bài 1: Luật nào bật?</strong></p>
+  <ol class="steps">
+    <li>Mở <code>planner</code> (<code>nodes.py:347–420</code>). Với mỗi tình huống, ghi "luật nào bật":</li>
+    <li>(a) Vừa bắt đầu, chưa có evidence. (b) LLM budget đã dùng 17/18 lệnh. (c) Evaluator báo "đủ bằng chứng" hai vòng liên tiếp.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> mỗi tình huống có một luật và hành động (tool hay synthesize).</p>
+  <details><summary>Đáp án</summary><p>(a) <code>rule:aggregate_first</code> → chạy tool. (b) <code>used &gt;= budget - 1</code>: 17 ≥ 17 → buộc synthesize. (c) <code>_SUFFICIENT_ROUNDS_TO_STOP = 2</code> → <code>rule:stop</code> → synthesize (trừ khi câu hỏi về xu hướng mà chưa có <code>compare_periods</code>).</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 2: Giới hạn bước</strong></p>
+  <ol class="steps">
+    <li>Mở <code>_thread_config</code> (<code>runner.py:118</code>) và <code>config.py:116</code>.</li>
+    <li>Với <code>UNDERSTAND_MAX_ITERATIONS = 8</code>, <code>recursion_limit</code> bằng bao nhiêu và vì sao không dùng mặc định 25 của LangGraph?</li>
+  </ol>
+  <p><strong>Xong khi:</strong> ra số và giải thích được.</p>
+  <details><summary>Đáp án</summary><p>3×8+10 = 34. Mỗi vòng tool tốn 3 bước (planner → dispatch → evaluator), cộng thêm load_context, synthesizer, persist_insight. Mức 25 chạm ngưỡng ở vòng gần cuối và ném <code>GraphRecursionError</code> đúng lúc planner buộc tổng hợp, làm run thất bại không có insight.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 3: Người chọn investigate_more</strong></p>
+  <ol class="steps">
+    <li>Đọc nhánh <code>investigate_more</code> cuối <code>apply_decision</code>.</li>
+    <li>Liệt kê 4 trường trong state bị đổi, và nói vì sao cần <code>review_round_start</code>.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> đủ 4 trường.</p>
+  <details><summary>Đáp án</summary><p><code>draft_insight=None</code>, <code>next_action=None</code>, <code>iteration+1</code>, <code>review_feedback=lý do của người</code> (kèm <code>review_round_start</code> = số evaluation hiện có). <code>review_round_start</code> làm vòng điều tra mới chỉ xét các đánh giá sau lần duyệt, không bị "đã đủ" của vòng cũ chặn lại.</p></details>
+</div>
+
+<h2>5 · Kiểm tra nhanh</h2>
+<p class="bridge">Từ trí nhớ nhé.</p>
+<div class="quiz">
+  <p class="q">Vì sao LLM không được viết SQL trực tiếp?</p>
+  <button data-correct>LLM chỉ chọn tên tool và tham số; code kiểm tham số và tự dựng truy vấn, nên an toàn và truy vết được</button>
+  <button>Vì SQL không chạy được trên PostgreSQL có pgvector</button>
+  <button>Vì LLM không biết tên bảng</button>
+  <p class="why" hidden>Quy tắc §68 nêu trong <code>nodes.py</code> và decisions.md: "LLM vẫn chỉ gửi tên chiều, không viết SQL".</p>
+</div>
+<div class="quiz">
+  <p class="q">Server tắt trong lúc insight chờ duyệt G2. Hôm sau người duyệt bấm approve. Chuyện gì xảy ra?</p>
+  <button data-correct>Đồ thị tiếp tục từ checkpoint trong Postgres, không chạy lại các bước tool</button>
+  <button>Agent phải điều tra lại từ đầu, tốn thêm lệnh LLM</button>
+  <button>Quyết định bị mất vì state nằm trong RAM</button>
+  <p class="why" hidden>Spike S5 (decisions.md 2026-08-24): ngắt, thoát tiến trình, tiến trình mới resume thành công, side effect đúng 1 lần.</p>
+</div>
+<div class="quiz">
+  <p class="q">Agent không thu thập được evidence nào dùng được. Insight ra sao?</p>
+  <button data-correct>Insight giới hạn: nói thẳng "không đủ bằng chứng", độ tin cậy 0,3</button>
+  <button>Agent tự bịa evidence_id cho đủ</button>
+  <button>Run thất bại và không có insight nào</button>
+  <p class="why" hidden><code>_limited_insight</code> (<code>nodes.py:818</code>) và whitelist evidence ở synthesizer.</p>
+</div>
+<div class="quiz">
+  <p class="q">Ai quyết định <code>reviewer_id</code> ghi trong lịch sử duyệt?</p>
+  <button data-correct>Hệ thống lấy từ token đăng nhập, không lấy từ yêu cầu của client</button>
+  <button>Client gửi lên trong body</button>
+  <button>Agent chọn ngẫu nhiên một người dùng</button>
+  <p class="why" hidden>Docstring route <code>decide_agent_run</code>: "reviewer_id LUÔN lấy từ token (không tin client)".</p>
+</div>
+
+<h2>6 · Tổng kết</h2>
+<p class="bridge">Bạn đã mở hết hộp đen của agent.</p>
+<ul>
+  <li>Vòng: planner → dispatch (tool, ghi evidence) → evaluator → … → synthesizer → interrupt G2.</li>
+  <li>Luật chặn ngoài LLM: tối đa 8 vòng, 18 lệnh LLM, dừng khi đủ 2 lần, không lặp lại cùng một bước, bước đầu cứng, whitelist evidence.</li>
+  <li>Dừng bằng interrupt, trạng thái lưu Postgres; người duyệt bằng 4 lựa chọn, mọi lựa chọn được ghi lại.</li>
+</ul>
+<div class="example defense">
+  <p><strong>Câu hỏi hội đồng:</strong> "Agent có thể bịa insight không? Em kiểm soát thế nào?"</p>
+  <p><strong>Trả lời mẫu:</strong> "Em kiểm soát ở năm chỗ: LLM chỉ chọn tool trong danh sách đóng và không viết SQL; synthesizer chỉ được trích evidence_id có thật, không có thì insight báo rõ thiếu bằng chứng; câu hỏi về xu hướng bắt buộc có phép đo so hai kỳ; ngân sách và số vòng bị giới hạn bằng luật cứng; và mọi insight phải qua Gate G2 để người duyệt. Giới hạn em ghi trong decisions.md ngày 2026-11-05: planner đôi khi lọc quá hẹp ngay bước đầu (đã chặn bằng quy tắc aggregate-first) và synthesizer đôi khi bỏ qua phần hypothesis. Một lần chạy thật dài khoảng 12,5 phút khi dùng model chậm (e2e_flow_report 2026-09-24); sau tối ưu em đo khoảng 159 giây."</p>
+</div>
+<p><strong>Bài sau:</strong> insight đã được duyệt. Bài 7 xem ACT biến nó thành các hành động có điểm ưu tiên, và cách người chỉnh điểm ở Gate G3.</p>
+<p><small><strong>Đọc thêm:</strong> <a href="https://docs.langchain.com/oss/python/langgraph/overview">LangGraph — Overview</a> và mục Interrupts.<br>
+Nguồn: [1] LangGraph docs, Interrupts. · decisions.md 2026-08-24 (S5), 2026-11-05. Hỏi tôi bất cứ điều gì về bài này.</small></p>
+
+<nav class="links">
+  <a href="0005-gom-cum.html">← Bài 5: Gom cụm và xu hướng</a>
+  <a href="../reference/phao-bao-ve.html">Phao bảo vệ</a>
+  <a href="0007-act-ma-tran.html">Bài 7: ACT và ma trận ưu tiên →</a>
+</nav>
+
+</main>
+<script>
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var btns = [].slice.call(q.querySelectorAll('button'));
+  var why = q.querySelector('.why');
+  for (var i = btns.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = btns[i]; btns[i] = btns[j]; btns[j] = t;
+  }
+  btns.forEach(function (b) { q.insertBefore(b, why); });
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.hasAttribute('data-correct')) {
+        b.classList.add('right');
+        btns.forEach(function (x) { x.disabled = true; });
+        if (why) why.hidden = false;
+      } else {
+        b.classList.add('wrong');
+        b.disabled = true;
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

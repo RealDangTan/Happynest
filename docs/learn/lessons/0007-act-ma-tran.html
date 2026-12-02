@@ -1,0 +1,209 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 7: ACT và ma trận ưu tiên</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b636e;--line:#e4e1da;--bg:#fbfaf7;--card:#fff;--accent:#2f6f5e;--soft:#eaf3ef;--good:#2e7d4f;--bad:#b3412e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Georgia,"Iowan Old Style",serif}
+main{max-width:680px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.85rem;line-height:1.2;margin:.2em 0 .5em}
+h2{font:700 1rem/1.3 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:2.6em 0 .3em}
+.meta,small,.tracker{font:14px/1.5 system-ui,sans-serif;color:var(--muted)}
+.tracker{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.tracker a,.tracker span{min-width:30px;text-align:center;padding:2px 8px;border:1px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
+.tracker .done{background:var(--soft)}
+.tracker .now{background:var(--accent);border-color:var(--accent);color:#fff}
+.bridge{font-style:italic;color:var(--muted);margin-top:0}
+.goal,.example,.task,.quiz{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:14px 0}
+.goal>:first-child,.example>:first-child,.task>:first-child,.quiz>:first-child{margin-top:0}
+.goal>:last-child,.example>:last-child,.task>:last-child,.quiz>:last-child{margin-bottom:0}
+.goal{border-left:4px solid var(--accent)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+.compare>*{margin:0;padding:8px 12px;background:var(--card);font-size:16px;line-height:1.45}
+.compare>small{background:var(--soft);font:600 13px/1.4 system-ui,sans-serif;color:var(--muted)}
+.term{font-weight:700;border-bottom:2px dotted var(--accent)}
+ol.steps{padding-left:1.3em} ol.steps li{margin:.5em 0}
+.see{display:block;font-size:16px;color:var(--good)}
+details{background:var(--soft);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font:600 15px system-ui,sans-serif}
+.quiz .q{font-weight:600}
+.quiz button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.quiz button.right{border-color:var(--good);background:#e6f3ea}
+.quiz button.wrong{border-color:var(--bad);background:#f8e8e4;text-decoration:line-through}
+.why{font-size:16px;color:var(--muted)}
+pre,code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:6px}
+pre{padding:12px;overflow-x:auto} code{padding:1px 4px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font:15px/1.45 system-ui,sans-serif;margin:14px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--card)}
+th{background:var(--soft);font-weight:600}
+.example.defense{border-left:4px solid #b8892e}
+nav.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:2.4em;font:15px system-ui,sans-serif}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<nav class="tracker" aria-label="Lộ trình">
+  <a class="done" href="0001-kien-truc-2-phut.html">1</a><a class="done" href="0002-gp0005-trong-db.html">2</a><a class="done" href="0003-nhap-file-che-pii.html">3</a><a class="done" href="0004-gan-nhan-embedding.html">4</a><a class="done" href="0005-gom-cum.html">5</a><a class="done" href="0006-agent-understand.html">6</a><span class="now">7</span><a href="0008-man-hinh-toi-db.html">8</a>
+</nav>
+<p class="meta">Chặng 3: UNDERSTAND và ACT · Bài 7/8 · khoảng 35 phút</p>
+<h1>Giải thích từ insight đã duyệt tới hành động, điểm ưu tiên và Gate G3</h1>
+<p class="bridge">Bài 6 kết thúc khi người duyệt bấm approve cho insight "bot lặp câu trả lời". Hôm nay bạn xem hệ thống biến insight đó thành việc cần làm.</p>
+<div class="goal">
+  <strong>Học xong, bạn có thể:</strong> tính tay điểm ưu tiên của một action, xếp nó vào đúng góc ma trận, và giải thích Gate G3 cùng vòng đo hiệu quả (closed loop).<br>
+  <strong>Chuẩn bị:</strong> mở <code>backend/app/services/act_agent.py</code>; máy tính.
+</div>
+
+<h2>1 · Vấn đề</h2>
+<p class="bridge">Phát hiện vấn đề chưa đủ; hội đồng sẽ hỏi bước "rồi sao nữa".</p>
+<div class="example">
+  <p>Insight đã duyệt: <em>"Bot lặp lại câu trả lời khi người dùng nhập số điện thoại, tăng trong tuần này."</em></p>
+  <p>Hội đồng hỏi: <em>"Rồi hệ thống đề xuất gì? Điểm ưu tiên lấy ở đâu ra, AI chấm à? Và làm sao biết hành động có hiệu quả?"</em></p>
+</div>
+
+<h2>2 · Ý tưởng</h2>
+<p class="bridge">Hãy nghĩ tới một phòng tham mưu 8 ban: insight là bản tin đã ký duyệt, và mỗi ban nói xem mình nên làm gì.</p>
+<div class="compare">
+  <small>Phòng tham mưu</small><small>Chặng ACT</small>
+  <p>8 ban: Marketing, Legal, Design, Finance, Engineering, Operation, Sales, Support</p><p>8 giá trị của <code>BusinessFunction</code>; mỗi function có một <code>relevance</code> từ 0 đến 1</p>
+  <p>Ban nào không liên quan thì không phải nộp đề xuất</p><p>Chỉ function có relevance ≥ <code>ACT_RELEVANCE_THRESHOLD</code> (0,5) mới sinh action</p>
+  <p>Ban đề xuất kèm ước lượng</p><p>LLM chấm <code>impact</code>, <code>effort</code>, <code>urgency</code> (1–10) và <code>confidence</code> (0–1)</p>
+  <p>Bảng quy đổi điểm in sẵn, không ai tự ý chấm</p><p>Điểm ưu tiên là công thức cố định trong code</p>
+  <p>Sếp sửa điểm, nhưng bản gốc của ban vẫn lưu</p><p>Gate G3: <code>human_impact</code>… ghi riêng, giá trị của agent giữ nguyên</p>
+</div>
+<p>Ba thuật ngữ: <span class="term">action</span> là một đề xuất việc cần làm (ACT chỉ đề xuất, không tự thực thi). <span class="term">Ma trận ưu tiên</span> chia action thành 4 góc theo impact (cao/thấp) và effort (ít/nhiều). <span class="term">Decision support</span> là phần giải thích kèm mỗi action: bằng chứng, các góc nhìn, nguyên tắc tham khảo từ một thư viện thẻ có sẵn (<code>act-practices-v1</code>) để LLM không bịa nguồn.</p>
+<p><small>Chỗ so sánh không khớp: phòng tham mưu thật có 8 người nghĩ độc lập. HappyNest gộp định tuyến, đề xuất và ước lượng vào MỘT lệnh gọi LLM để tiết kiệm chi phí (ghi trong docstring đầu <code>act_agent.py</code>).</small></p>
+
+<h2>3 · Xem làm mẫu</h2>
+<p class="bridge">Lần theo insight đã duyệt tới khi có điểm ưu tiên.</p>
+<ol class="steps">
+  <li><strong>Cổng vào.</strong> <code>POST /api/insights/{id}/actions/generate</code> (<code>routes/actions.py:60</code>) trả 409 nếu insight chưa <code>approved</code> hoặc <code>edited</code>: ACT chỉ chạy trên insight đã được người duyệt.</li>
+  <li><strong>Nạp bằng chứng.</strong> <code>generate_actions</code> (<code>act_agent.py:157</code>) gọi <code>load_act_evidence</code> (<code>act_grounding.py:16</code>): tối đa 10 dòng evidence của chính insight và product đó.</li>
+  <li><strong>Một lệnh LLM.</strong> <code>chat_structured(... ActProposalOut, call_type=act_generate)</code>, prompt <code>act-v2</code>. Lọc các function có relevance ≥ 0,5 và có <code>recommendation</code>.</li>
+  <li><strong>Kiểm "nối đất".</strong> <code>build_decision_support</code> (<code>act_grounding.py:38</code>) ném lỗi nếu action trích evidence ngoài insight, hoặc trích thẻ nguyên tắc ngoài thư viện. Khi đó <code>generate_actions</code> trả <code>generation_error</code> thay vì lưu action không có căn cứ.</li>
+  <li><strong>Tính điểm.</strong> <code>recompute_priority</code> gọi <code>priority_score</code> (dòng 112), công thức cố định, trọng số lấy từ <code>config.py:121–124</code>:
+<pre>priority = impact×0,4 + urgency×0,3 + confidence×10×0,2 + (10 − effort)×0,1</pre>
+    Effort càng thấp điểm càng cao, vì việc dễ làm được ưu tiên hơn.</li>
+  <li><strong>Xếp ma trận.</strong> <code>matrix_quadrant</code> (dòng 240): ngưỡng 5/5.</li>
+</ol>
+<table>
+  <tr><th></th><th>Effort ≤ 5 (ít việc)</th><th>Effort &gt; 5 (nhiều việc)</th></tr>
+  <tr><th>Impact ≥ 5</th><td><code>quick_wins</code> (làm ngay)</td><td><code>strategic_investments</code></td></tr>
+  <tr><th>Impact &lt; 5</th><td><code>low_priority</code></td><td><code>reconsider</code></td></tr>
+</table>
+<ol class="steps" start="7">
+  <li><strong>Gate G3.</strong> <code>PATCH /api/actions/{id}</code> (<code>routes/actions.py:127</code>): người sửa <code>impact/effort/urgency</code> được ghi vào cột <code>human_*</code>, còn giá trị của agent giữ nguyên. <code>effective_scores</code> (dòng 126) chọn giá trị người nếu có, rồi tính lại điểm. Lý do sửa (<code>override_reason</code>) được che PII và ghi vào <code>decision_logs</code>.</li>
+  <li><strong>Đo hiệu quả.</strong> <code>run_impact_checks</code> (<code>impact_service.py</code>): với action đã <code>accepted</code>/<code>edited</code> và đủ tuổi <code>IMPACT_WINDOW_DAYS</code>, đếm số feedback khớp <code>affected_context</code> của insight trong cửa sổ TRƯỚC và SAU ngày tạo action. <code>delta_ratio = (sau − trước) ÷ trước</code>. Mỗi action đo một lần.</li>
+</ol>
+
+<h2>4 · Tới lượt bạn</h2>
+<p class="bridge">Bạn tính với action của vấn đề "bot lặp câu trả lời".</p>
+<div class="task">
+  <p><strong>Bài 1: Tính điểm và góc</strong></p>
+  <ol class="steps">
+    <li>Action cho ban ENGINEERING: impact 8, effort 3, urgency 7, confidence 0,8.</li>
+    <li>Tính <code>priority_score</code> và xác định góc ma trận.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> ra điểm và tên góc.</p>
+  <details><summary>Đáp án</summary><p>8×0,4 = 3,2; 7×0,3 = 2,1; 0,8×10×0,2 = 1,6; (10−3)×0,1 = 0,7. Tổng = 7,6. Impact 8 ≥ 5 và effort 3 ≤ 5 → <code>quick_wins</code>.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 2: Người sửa điểm</strong></p>
+  <ol class="steps">
+    <li>PM cho rằng impact thật chỉ là 4 và nhập lý do ở Gate G3.</li>
+    <li>Tính điểm mới và góc mới. Hệ thống còn lưu giá trị 8 không?</li>
+  </ol>
+  <p><strong>Xong khi:</strong> có điểm, góc, và câu trả lời về giá trị 8.</p>
+  <details><summary>Đáp án</summary><p>4×0,4 = 1,6 → tổng 1,6 + 2,1 + 1,6 + 0,7 = 6,0. Impact 4 &lt; 5 và effort 3 ≤ 5 → <code>low_priority</code>. Giá trị 8 vẫn còn trong cột <code>impact</code>; số 4 nằm ở <code>human_impact</code>. Cả hai được ghi trong <code>decision_logs</code> để làm dữ liệu đánh giá agent.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 3: Tạo lại action</strong></p>
+  <ol class="steps">
+    <li>Insight có 3 action: một <code>proposed</code>, một <code>edited</code>, một <code>accepted</code> (function ENGINEERING). PM bấm "tạo lại".</li>
+    <li>Đọc phần "Idempotency" trong <code>generate_actions</code>: action nào bị xóa, và một đề xuất ENGINEERING mới có được thêm không?</li>
+  </ol>
+  <p><strong>Xong khi:</strong> bạn nêu đúng 1 action bị xóa và lý do.</p>
+  <details><summary>Đáp án</summary><p>Chỉ action <code>proposed</code> (người chưa chạm) bị xóa. <code>edited</code> và <code>accepted</code> được giữ. Đề xuất mới cho function đã có action được giữ (ENGINEERING) bị bỏ qua (<code>seen_functions</code>), nên công sức của người không bị ghi đè.</p></details>
+</div>
+
+<h2>5 · Kiểm tra nhanh</h2>
+<p class="bridge">Từ trí nhớ nhé.</p>
+<div class="quiz">
+  <p class="q">Ai tính điểm ưu tiên?</p>
+  <button data-correct>Code backend theo công thức cố định; LLM chỉ đưa ra các ước lượng đầu vào</button>
+  <button>LLM tự tính và trả điểm cuối cùng</button>
+  <button>Người dùng nhập tay mọi điểm</button>
+  <p class="why" hidden>Prompt và docstring: "KHÔNG tự tính priority — backend tính bằng công thức deterministic".</p>
+</div>
+<div class="quiz">
+  <p class="q">Function có relevance 0,4 thì sao?</p>
+  <button data-correct>Không sinh action, vì dưới ngưỡng 0,5; nó được ghi vào danh sách bị bỏ qua</button>
+  <button>Vẫn sinh action nhưng điểm thấp</button>
+  <button>Bắt buộc người duyệt quyết định</button>
+  <p class="why" hidden><code>ACT_RELEVANCE_THRESHOLD = 0.5</code>; <code>skipped</code> lấy các function dưới ngưỡng.</p>
+</div>
+<div class="quiz">
+  <p class="q">ACT chạy trên insight đang <code>pending</code>. Kết quả?</p>
+  <button data-correct>Bị từ chối với mã 409; ACT chỉ chạy trên insight đã được duyệt</button>
+  <button>Chạy bình thường vì insight đã có evidence</button>
+  <button>Tự duyệt insight rồi chạy tiếp</button>
+  <p class="why" hidden>Route <code>generate_actions</code> kiểm <code>insight.status in ("approved","edited")</code>.</p>
+</div>
+<div class="quiz">
+  <p class="q">Sau khi áp dụng một action, <code>delta_ratio = −0,3</code>. Kết luận đúng nhất?</p>
+  <button data-correct>Feedback khớp giảm 30% so với kỳ trước; đây là dấu hiệu tương quan, chưa chứng minh nguyên nhân</button>
+  <button>Action chắc chắn đã khắc phục lỗi</button>
+  <button>Action làm vấn đề tệ hơn 30%</button>
+  <p class="why" hidden>Impact check chỉ đếm số feedback trước/sau mốc tạo action; nhiều yếu tố khác có thể làm số đếm đổi.</p>
+</div>
+
+<h2>6 · Tổng kết</h2>
+<p class="bridge">Vòng LISTEN → UNDERSTAND → ACT đã khép lại.</p>
+<ul>
+  <li>ACT chỉ đề xuất; chỉ chạy trên insight đã duyệt; mỗi action có bằng chứng và nguyên tắc tham khảo kiểm được.</li>
+  <li>Điểm ưu tiên: ước lượng của LLM đi qua công thức cố định; người sửa ở G3 mà không xóa giá trị của agent.</li>
+  <li>Closed loop: đo số feedback trước và sau action để xem vấn đề có giảm không.</li>
+</ul>
+<div class="example defense">
+  <p><strong>Câu hỏi hội đồng:</strong> "Điểm ưu tiên có khách quan không? Trọng số 0,4/0,3/0,2/0,1 dựa vào đâu?"</p>
+  <p><strong>Trả lời mẫu:</strong> "Công thức là tất định nên mỗi lần tính cùng đầu vào cho cùng kết quả, và trọng số chỉnh được bằng biến môi trường. Nhưng đầu vào impact, effort, urgency là ước lượng của LLM, và trọng số do em chọn, chưa kiểm chứng thực nghiệm (nếu khóa luận nêu căn cứ chọn trọng số, dẫn nó ở đây). Vì vậy em có Gate G3: người sửa điểm, em giữ cả giá trị của agent lẫn của người trong decision_logs để sau này đo mức lệch. Về hiệu quả, em đo số feedback trước và sau hành động, nhưng em xem đó là tương quan, không phải bằng chứng nhân quả." <small>(Thư viện nguyên tắc: act_practices.py, gồm các nguồn như RICE của Intercom, Microsoft HAX, NIST AI RMF.)</small></p>
+</div>
+<p><strong>Bài sau:</strong> bạn đã đi hết chu trình ở phía backend. Bài 8 nối tất cả với giao diện: từ một màn hình bất kỳ, lần ngược tới hook, endpoint và bảng DB, rồi chạy thử buổi bảo vệ 15 câu.</p>
+<p><small><strong>Đọc thêm:</strong> <a href="https://www.intercom.com/blog/rice-simple-prioritization-for-product-managers">Intercom — RICE</a>, cách ưu tiên theo reach, impact, confidence, effort.<br>
+Nguồn: act_practices.py (thư viện <code>act-practices-v1</code>), decisions.md 2026-10-09. Hỏi tôi bất cứ điều gì về bài này.</small></p>
+
+<nav class="links">
+  <a href="0006-agent-understand.html">← Bài 6: Agent UNDERSTAND</a>
+  <a href="../reference/phao-bao-ve.html">Phao bảo vệ</a>
+  <a href="0008-man-hinh-toi-db.html">Bài 8: Từ màn hình tới bảng DB →</a>
+</nav>
+
+</main>
+<script>
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var btns = [].slice.call(q.querySelectorAll('button'));
+  var why = q.querySelector('.why');
+  for (var i = btns.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = btns[i]; btns[i] = btns[j]; btns[j] = t;
+  }
+  btns.forEach(function (b) { q.insertBefore(b, why); });
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.hasAttribute('data-correct')) {
+        b.classList.add('right');
+        btns.forEach(function (x) { x.disabled = true; });
+        if (why) why.hidden = false;
+      } else {
+        b.classList.add('wrong');
+        b.disabled = true;
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

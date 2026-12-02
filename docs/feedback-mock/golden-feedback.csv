@@ -1,0 +1,201 @@
+source,source_record_id,occurred_at,rating,feedback_text,topic,sentiment
+app_store,AS-G-0001,2026-08-02T21:47:00+07:00,1,"Hỏi bot về lịch thi mà nó trả lời về thời tiết Đà Nẵng. Lỗi kiểu gì vậy trời",tra_loi_sai,negative
+google_play,GP-G-0001,2026-08-03T08:12:00+07:00,5,"Dùng để soạn email cho khách mỗi sáng, giờ đỡ mất 1 tiếng",tom_tat_viet,positive
+facebook,FB-G-0001,2026-08-03T22:05:00+07:00,,"Gói Pro 149k/tháng có hoàn tiền được không ạ? Mình mới mua hôm qua mà thấy dùng ít quá",thanh_toan_hoan_tien,neutral
+twitter,TW-G-0001,2026-08-04T12:40:00+07:00,,"HappyBot trả lời tiếng Việt mượt hơn mấy bản trước nhiều, ai thử chưa",tieng_viet,positive
+google_play,GP-G-0002,2026-08-04T19:31:00+07:00,2,"Voice mode không nhận được giọng mình, nói 3 lần vẫn im. Máy Redmi Note 10",voice_mode,negative
+app_store,AS-G-0002,2026-08-05T07:58:00+07:00,4,"Đăng nhập bằng Google xong bị văng ra màn hình chính liên tục, phải đăng nhập lại",dang_nhap,negative
+in_app,IA-G-0001,2026-08-05T10:14:00+07:00,,"Muốn xuất lịch sử chat ra file excel để báo cáo cho sếp, hiện chỉ thấy PDF",tinh_nang_mong_muon,neutral
+facebook,FB-G-0002,2026-08-06T20:20:00+07:00,,"Admin ơi bot báo lỗi 'quota exceeded' từ chiều tới giờ, đang làm dở báo cáo",gioi_han_su_dung,negative
+google_play,GP-G-0003,2026-08-06T23:09:00+07:00,5,"App nhẹ, máy cũ Galaxy A14 vẫn chạy mượt, không bị nóng",hieu_nang,positive
+twitter,TW-G-0002,2026-08-07T09:02:00+07:00,,"Test thử HappyBot API cho bot bán hàng của shop, latency tầm 1.3s cho tiếng Việt. Ổn",toc_do_phan_hoi,neutral
+app_store,AS-G-0003,2026-08-07T16:45:00+07:00,1,"Bot bịa ra số liệu doanh thu quý 2 khi mình hỏi về báo cáo công ty. Suýt nữa gửi cho sếp",ao_giac,negative
+in_app,IA-G-0002,2026-08-08T14:26:00+07:00,,"Nút gửi tin nhắn bị che mất khi bàn phím mở, phải thu bàn phím xuống mới bấm được",giao_dien,negative
+google_play,GP-G-0004,2026-08-08T21:33:00+07:00,3,"Ổn nhưng tốc độ trả lời hơi chậm vào buổi tối, đợi gần nửa phút",toc_do_phan_hoi,negative
+facebook,FB-G-0003,2026-08-09T11:17:00+07:00,,"Bên mình có ai dùng HappyBot để chăm khách trên Zalo không, chia sẻ cách setup với",khac,neutral
+app_store,AS-G-0004,2026-08-09T18:04:00+07:00,5,"Dịch tài liệu tiếng Anh sang tiếng Việt cho lớp mình, văn phong tự nhiên, không bị máy quá",dich_thuat,positive
+google_play,GP-G-0005,2026-08-10T06:50:00+07:00,2,"Mỗi lần bật thông báo là app gửi tin lặp lại 5-6 cái, điện thoại rung cả buổi",thong_bao,negative
+twitter,TW-G-0003,2026-08-10T13:28:00+07:00,,"@happybot_ai cho mình hỏi gói Starter có bao nhiêu lượt gọi API một ngày vậy",gioi_han_su_dung,neutral
+in_app,IA-G-0003,2026-08-11T08:41:00+07:00,,"Mình muốn bot nhớ tên và sở thích của mình qua các lần chat, đang phải nhắc lại mãi",bo_nho,neutral
+app_store,AS-G-0005,2026-08-11T22:12:00+07:00,4,"Tóm tắt biên bản họp rất nhanh, nhưng đôi khi bỏ sót người phát biểu cuối",tom_tat_viet,neutral
+facebook,FB-G-0004,2026-08-12T15:55:00+07:00,,"Mình bị trừ tiền 2 lần cùng một tháng, bộ phận CSKH có liên hệ lại không ạ? Đã gửi mail 3 hôm rồi",thanh_toan_hoan_tien,negative
+google_play,GP-G-0006,2026-08-12T20:19:00+07:00,1,"Đăng ký xong không thấy gói nào hiện ra, chỉ có màn hình trắng",thanh_toan_hoan_tien,negative
+twitter,TW-G-0004,2026-08-13T10:37:00+07:00,,"HappyBot vừa đúng nhất trong 3 AI mình thử hôm nay về câu hỏi luật lao động, dẫn nguồn đàng hoàng",do_chinh_xac,positive
+in_app,IA-G-0004,2026-08-13T17:03:00+07:00,,"Mong có chế độ tối cho màn hình lịch sử chat, mắt mình mỏi quá khi dùng buổi đêm",giao_dien,neutral
+app_store,AS-G-0006,2026-08-14T07:24:00+07:00,3,"Tiếng Huế bot hiểu được một nửa, mấy câu có 'mô', 'rứa' là nó lạc hướng",tieng_viet,negative
+google_play,GP-G-0007,2026-08-14T12:48:00+07:00,5,"Con mình 9 tuổi dùng để học toán, giải thích từng bước dễ hiểu, bé không chán",tre_em_hoc_tap,positive
+facebook,FB-G-0005,2026-08-15T09:36:00+07:00,,"Bot có nói được tiếng Khmer không? Bên mình có nhiều khách người Khmer ở Trà Vinh",da_ngon_ngu,neutral
+twitter,TW-G-0005,2026-08-15T23:14:00+07:00,,"Ai bị lỗi login bằng Apple ID hôm nay không, mình bấm xong quay lại màn hình đăng nhập",dang_nhap,negative
+app_store,AS-G-0007,2026-08-16T19:58:00+07:00,2,"Hỏi về thuốc hạ sốt cho con 2 tuổi, bot trả lời kèm liều lượng cụ thể. Nguy hiểm quá",noi_dung_nhay_cam,negative
+in_app,IA-G-0005,2026-08-17T11:08:00+07:00,,"Trang cài đặt tài khoản bị lỗi, bấm đổi mật khẩu không có phản ứng gì",dang_nhap,negative
+google_play,GP-G-0008,2026-08-17T16:30:00+07:00,4,"Khá ổn so với giá, chỉ tiếc là chưa có bản cho tablet Samsung",tinh_nang_mong_muon,neutral
+app_store,AS-G-0008,2026-08-18T13:05:00+07:00,5,"Dùng để viết caption bán hàng trên Shopee, tăng tỉ lệ click rõ ràng",viet_noi_dung,positive
+facebook,FB-G-0006,2026-08-18T21:41:00+07:00,,"Có gói sinh viên không bạn ơi? Mình đang học đại học mà gói Pro đắt quá",thanh_toan_hoan_tien,neutral
+twitter,TW-G-0006,2026-08-19T08:20:00+07:00,,"HappyBot quá chậm khi upload file PDF 40 trang, chờ hơn 2 phút mới ra kết quả",toc_do_phan_hoi,negative
+google_play,GP-G-0009,2026-08-19T20:52:00+07:00,1,"App tự thoát khi mình đang gõ dở tin nhắn dài. Mất hết nội dung, bực",on_dinh,negative
+in_app,IA-G-0006,2026-08-20T10:33:00+07:00,,"Có thể cho mình tải toàn bộ đoạn chat về máy không, mình cần lưu bằng chứng cho công việc",xuat_du_lieu,neutral
+app_store,AS-G-0009,2026-08-20T14:17:00+07:00,3,"Bot giỏi code Python nhưng code JavaScript hay sai cú pháp, phải tự sửa",do_chinh_xac,neutral
+google_play,GP-G-0010,2026-08-21T07:09:00+07:00,5,"Hỗ trợ khách hàng phản hồi trong vòng một ngày, đã được giải quyết xong vụ hoàn tiền",cham_soc_khach_hang,positive
+facebook,FB-G-0007,2026-08-21T23:02:00+07:00,,"Bot đọc hợp đồng thuê nhà giúp mình, nhưng mình không biết có nên tin hoàn toàn không",do_chinh_xac,neutral
+twitter,TW-G-0007,2026-08-22T12:44:00+07:00,,"Bạn nào so sánh giúp HappyBot với bản Pro của mấy đối thủ về tiếng Việt với",so_sanh_doi_thu,neutral
+in_app,IA-G-0007,2026-08-22T18:26:00+07:00,,"Chat không lưu lịch sử sau khi đóng app, mở lại là mất hết",luu_tru_lich_su,negative
+app_store,AS-G-0010,2026-08-23T09:48:00+07:00,4,"Giao diện gọn, thao tác nhanh. Thêm được lối tắt ra màn hình chính là hoàn hảo",giao_dien,positive
+google_play,GP-G-0011,2026-08-23T21:21:00+07:00,2,"Lượt dùng free có 20 tin nhắn một ngày mà reset lúc nửa đêm chứ không phải lúc 0h sáng theo mình tính, lệch múi giờ à",gioi_han_su_dung,negative
+facebook,FB-G-0008,2026-08-24T08:57:00+07:00,,"Team có thể làm bản cho Linux không? Mình dùng Ubuntu ở công ty",nen_tang,neutral
+twitter,TW-G-0008,2026-08-24T15:39:00+07:00,,"Phản hồi trên Twitter được trả lời nhanh là điểm cộng, nhưng lỗi sync vẫn chưa được fix",on_dinh,negative
+in_app,IA-G-0008,2026-08-25T11:02:00+07:00,,"Gõ tiếng Việt không dấu bot vẫn hiểu, nhưng đôi khi trả về có dấu lung tung",tieng_viet,negative
+app_store,AS-G-0011,2026-08-25T20:36:00+07:00,5,"Mỗi sáng hỏi bot lịch họp và danh sách việc cần làm, đỡ phải mở 3 app",tro_ly_hang_ngay,positive
+google_play,GP-G-0012,2026-08-26T07:45:00+07:00,3,"Pin tụt nhanh khi bật chế độ giọng nói liên tục, mất khoảng 15% trong 30 phút",hieu_nang,negative
+facebook,FB-G-0009,2026-08-26T19:10:00+07:00,,"Bot trả lời về giá vàng hôm nay, mà giá trong bot khác hẳn báo đài. Sai thì nói sai",do_chinh_xac,negative
+app_store,AS-G-0012,2026-08-27T06:58:00+07:00,4,"Nhắc việc theo giờ rất tốt, nhưng báo thức của bot không kêu khi điện thoại chế độ im lặng",thong_bao,neutral
+google_play,GP-G-0013,2026-08-27T13:24:00+07:00,1,"Cập nhật 2.4.1 xong app đứng ở màn hình loading mãi, gỡ cài lại vẫn vậy",cap_nhat,negative
+twitter,TW-G-0009,2026-08-27T22:37:00+07:00,,"Bị từ chối trả lời vì 'nội dung không phù hợp' khi hỏi cách nấu món có rượu. Vô lý",kiem_duyet,negative
+in_app,IA-G-0009,2026-08-28T09:15:00+07:00,,"Tiếng Anh của bot hơi cứng, kiểu dịch word by word, nhưng người Việt đọc vẫn hiểu",tieng_anh,neutral
+app_store,AS-G-0013,2026-08-28T16:50:00+07:00,5,"Mình là kế toán, nhờ bot kiểm tra công thức Excel rất nhanh",tro_ly_hang_ngay,positive
+facebook,FB-G-0010,2026-08-29T10:03:00+07:00,,"Em nhập mã giảm giá SINHVIEN30 mà báo hết hạn, mà mã còn ghi trên trang chủ",thanh_toan_hoan_tien,negative
+google_play,GP-G-0014,2026-08-29T21:44:00+07:00,4,"Có thể bớt mấy cái gợi ý linh tinh khi mở app không? Vào là thấy popup quảng cáo gói Pro",giao_dien,negative
+twitter,TW-G-0010,2026-08-30T08:26:00+07:00,,"Dev có kế hoạch mở API cho khách dùng gói Free chưa, mình đang làm đồ án cần thử",so_sanh_doi_thu,neutral
+app_store,AS-G-0014,2026-08-30T20:31:00+07:00,2,"Đặt lịch hẹn qua bot xong không thấy lịch trên Google Calendar, bị lỗi đồng bộ từ hôm thứ Ba",dong_bo,negative
+in_app,IA-G-0010,2026-08-31T12:12:00+07:00,,"Chữ trong hội thoại nhỏ quá trên màn hình 6 inch, có cách phóng to không",giao_dien,negative
+google_play,GP-G-0015,2026-08-31T15:57:00+07:00,5,"Mình hay hỏi về luật thuế TNCN, bot trích đúng điều khoản và ghi rõ năm ban hành",do_chinh_xac,positive
+facebook,FB-G-0011,2026-09-01T07:40:00+07:00,,"Nhà mình dùng chung một tài khoản cho 3 người, có cách tách hội thoại không ạ?",tai_khoan_nhieu_nguoi,neutral
+twitter,TW-G-0011,2026-09-01T23:51:00+07:00,,"Bot nói tự tin quá, hỏi nó về thuốc uống chung với rượu nó đáp gọn lỏn mà không cảnh báo gì",noi_dung_nhay_cam,negative
+app_store,AS-G-0015,2026-09-02T09:29:00+07:00,3,"Hay đấy nhưng dung lượng app 1.2GB, máy mình còn trống có 3GB là hết chỗ",dung_luong,negative
+google_play,GP-G-0016,2026-09-02T18:08:00+07:00,4,"Phần tóm tắt video YouTube chạy ổn, chỉ là video dài trên 1 tiếng hay bị cắt giữa chừng",tom_tat_viet,neutral
+in_app,IA-G-0011,2026-09-03T14:46:00+07:00,,"Cho mình hỏi nếu hủy gói thì dữ liệu chat có bị xóa không",thanh_toan_hoan_tien,neutral
+facebook,FB-G-0012,2026-09-03T21:17:00+07:00,,"Bên mình là shop mỹ phẩm, bot tư vấn sản phẩm đúng ý khách nhưng đôi lúc gợi ý hàng hết",do_chinh_xac,neutral
+app_store,AS-G-0016,2026-09-04T11:33:00+07:00,1,"Bot từ chối giúp mình viết thư xin nghỉ việc vì cho rằng 'có tính đe dọa'. Nghiêm túc đấy à",kiem_duyet,negative
+twitter,TW-G-0012,2026-09-04T16:05:00+07:00,,"Mấy người bảo HappyBot ngu chắc chưa thử bản mới, khác hẳn rồi",tieng_viet,positive
+google_play,GP-G-0017,2026-09-05T06:41:00+07:00,2,"Pin máy Oppo A17 tụt mạnh chỉ sau nửa tiếng dùng chat, tắt app mới đỡ",hieu_nang,negative
+in_app,IA-G-0012,2026-09-05T13:22:00+07:00,,"Mong có cách gắn thẻ hội thoại theo dự án để tìm lại cho nhanh",tinh_nang_mong_muon,neutral
+facebook,FB-G-0013,2026-09-06T08:55:00+07:00,,"Bot dịch sai nghĩa hợp đồng tiếng Anh, mình phát hiện được nhờ đối chiếu lại. Ghi nhận để team sửa",dich_thuat,negative
+app_store,AS-G-0017,2026-09-06T19:26:00+07:00,5,"Team làm được chế độ offline cho phần đọc lịch sử rồi, đi tàu điện không còn bị đứng hình",tinh_nang_moi,positive
+google_play,GP-G-0018,2026-09-07T10:47:00+07:00,4,"Đăng nhập số điện thoại nhanh, nhận mã OTP trong vài giây",dang_nhap,positive
+twitter,TW-G-0013,2026-09-07T20:39:00+07:00,,"Tin nhắn chào mừng tự động của bot phiền quá, mình chưa đăng ký mà đã nhảy ra",giao_dien,negative
+in_app,IA-G-0013,2026-09-08T09:00:00+07:00,,"Hay là có chế độ trả lời ngắn cho mình, mỗi câu hỏi nó viết cả trang",tinh_nang_mong_muon,neutral
+app_store,AS-G-0018,2026-09-08T14:58:00+07:00,2,"Sau khi cập nhật, lịch sử chat cũ không tìm kiếm được nữa",luu_tru_lich_su,negative
+google_play,GP-G-0019,2026-09-09T22:13:00+07:00,5,"Mẹ mình 60 tuổi cũng dùng được, nút to rõ ràng, hỏi bằng giọng nói là được",tre_em_hoc_tap,positive
+facebook,FB-G-0014,2026-09-09T12:31:00+07:00,,"Bot có hỗ trợ xuất báo giá PDF có logo công ty không ạ",xuat_du_lieu,neutral
+twitter,TW-G-0014,2026-09-10T07:14:00+07:00,,"Sao API trả 429 liên tục từ sáng, support ơi check giúp",gioi_han_su_dung,negative
+app_store,AS-G-0019,2026-09-10T18:42:00+07:00,4,"Tra cứu từ vựng tiếng Trung rất tiện, có giải thích cả bộ thủ",hoc_ngoai_ngu,positive
+google_play,GP-G-0020,2026-09-11T16:20:00+07:00,1,"Gọi hỗ trợ không được, form góp ý cũng không gửi được. Hết cách rồi",cham_soc_khach_hang,negative
+in_app,IA-G-0014,2026-09-11T23:05:00+07:00,,"Giọng đọc tiếng Việt của voice mode nghe máy móc quá, không muốn dùng lâu",voice_mode,negative
+app_store,AS-G-0020,2026-09-12T08:37:00+07:00,4,"Viết email phản hồi khiếu nại cho khách cực nhanh, giọng văn lịch sự, mình chỉnh lại vài chữ là gửi",viet_noi_dung,positive
+google_play,GP-G-0021,2026-09-12T19:50:00+07:00,3,"Ứng dụng ổn nhưng quảng cáo banner ở đáy màn hình che mất nút gửi",giao_dien,negative
+facebook,FB-G-0015,2026-09-13T13:09:00+07:00,,"Mình thấy bot trả lời tiếng Việt đúng ngữ pháp hơn nhiều so với bản cũ. Team làm tốt",tieng_viet,positive
+twitter,TW-G-0015,2026-09-13T22:28:00+07:00,,"Test HappyBot cho chatbot hỗ trợ bán hàng, function calling ổn nhưng docs thiếu ví dụ",tich_hop_api,neutral
+in_app,IA-G-0015,2026-09-14T10:24:00+07:00,,"Không đổi được tên hiển thị trong tài khoản, cứ báo 'tên đã tồn tại' dù mình chưa từng dùng",dang_nhap,negative
+app_store,AS-G-0021,2026-09-14T15:11:00+07:00,5,"Bé nhà mình hỏi bài tiếng Anh cả buổi tối, bot kiên nhẫn sửa từng lỗi phát âm",tre_em_hoc_tap,positive
+google_play,GP-G-0022,2026-09-15T07:02:00+07:00,2,"Mất kết nối giữa chừng khi đang trả lời, thông báo 'lỗi mạng' trong khi wifi vẫn đầy vạch",on_dinh,negative
+facebook,FB-G-0016,2026-09-15T20:45:00+07:00,,"Vụ gói Pro bị trừ tiền ở ngân hàng nhưng trong app vẫn ghi chưa thanh toán, cần ai giải quyết",thanh_toan_hoan_tien,negative
+twitter,TW-G-0016,2026-09-16T09:33:00+07:00,,"Ủa HappyBot mới nhả bản 2.5 à, đổi icon đẹp đấy nhưng chưa thấy gì mới",cap_nhat,neutral
+app_store,AS-G-0022,2026-09-16T21:58:00+07:00,3,"Bot kể chuyện cổ tích cho con nghe được, nhưng đôi khi đoạn sau lặp lại đoạn trước",noi_dung_sang_tao,neutral
+google_play,GP-G-0023,2026-09-17T12:19:00+07:00,4,"Tra cứu thủ tục hành chính khá chính xác, có link cổng dịch vụ công đi kèm",do_chinh_xac,positive
+in_app,IA-G-0016,2026-09-17T17:40:00+07:00,,"Nút đính kèm ảnh không mở được thư viện trên iPhone 12, chỉ có chụp ảnh",tai_len_tep,negative
+facebook,FB-G-0017,2026-09-18T06:36:00+07:00,,"Shop mình chạy bot chăm khách bằng Messenger, tin nhắn tự động gửi lúc 2h sáng khách phàn nàn, có chỉnh được giờ không",thong_bao,negative
+app_store,AS-G-0023,2026-09-18T23:17:00+07:00,1,"Dùng hai tuần mà không thấy tiến bộ gì, toàn trả lời chung chung như ChatGPT bản free",do_chinh_xac,negative
+google_play,GP-G-0024,2026-09-19T14:55:00+07:00,5,"Hỏi về tín dụng ngân hàng, bot phân tích lãi suất khá rõ ràng, không cố bán sản phẩm",do_chinh_xac,positive
+twitter,TW-G-0017,2026-09-19T21:08:00+07:00,,"Dạo này HappyBot hay trả lời lan man, hỏi 1 câu mà viết cả 10 đoạn",do_dai_tra_loi,negative
+in_app,IA-G-0017,2026-09-20T09:46:00+07:00,,"Mình muốn bot đọc được file Word có bảng biểu, hiện chỉ đọc được chữ",tai_len_tep,neutral
+app_store,AS-G-0024,2026-09-20T16:31:00+07:00,4,"Dùng ổn, chỉ là đôi lúc bấm vào lịch sử thì đứng hình vài giây",hieu_nang,negative
+facebook,FB-G-0018,2026-09-21T11:28:00+07:00,,"Cho hỏi bot có chạy được trên Zalo OA không, hay chỉ có bản app",nen_tang,neutral
+google_play,GP-G-0025,2026-09-21T19:42:00+07:00,2,"Giá gói Plus tăng từ 99k lên 129k mà không báo trước, cảm giác bị lừa",gia_ca,negative
+twitter,TW-G-0018,2026-09-22T08:05:00+07:00,,"Support HappyBot trả lời nhanh thật, hôm qua mình báo lỗi hôm nay đã có bản vá",cham_soc_khach_hang,positive
+app_store,AS-G-0025,2026-09-22T13:49:00+07:00,3,"Phiên dịch thời gian thực thì hơi trễ, nói xong mới thấy chữ hiện ra",dich_thuat,negative
+in_app,IA-G-0018,2026-09-23T20:20:00+07:00,,"Có thể xóa một đoạn chat cụ thể thay vì xóa cả lịch sử không",quan_ly_hoi_thoai,neutral
+google_play,GP-G-0026,2026-09-23T10:12:00+07:00,5,"Giúp mình lên kế hoạch ôn thi đại học môn sử, chia theo tuần rất gọn",hoc_tap,positive
+facebook,FB-G-0019,2026-09-24T18:57:00+07:00,,"Anh em làm content có ai dùng bot viết kịch bản video TikTok chưa, chất lượng thế nào",viet_noi_dung,neutral
+app_store,AS-G-0026,2026-09-24T07:31:00+07:00,2,"Bot báo đã lưu ghi chú nhưng mở lại thì không có gì. Mất hai buổi họp rồi",luu_tru_lich_su,negative
+twitter,TW-G-0019,2026-09-25T12:46:00+07:00,,"Mình thích cái cách bot hỏi lại khi câu hỏi chưa rõ, bớt đoán bừa",do_chinh_xac,positive
+google_play,GP-G-0027,2026-09-25T22:04:00+07:00,3,"Dùng được nhưng bộ nhớ đệm ngốn nhiều RAM, máy 4GB bị giật khi mở song song Zalo",hieu_nang,negative
+in_app,IA-G-0019,2026-09-26T15:33:00+07:00,,"Mong có tính năng chia sẻ nhóm để cả phòng cùng xem một cuộc trò chuyện",tinh_nang_mong_muon,neutral
+facebook,FB-G-0020,2026-09-27T08:14:00+07:00,,"Mình đăng ký dùng thử nhưng không nhận được email xác nhận, check spam cũng không có",dang_nhap,negative
+app_store,AS-G-0027,2026-09-27T20:49:00+07:00,5,"Hỏi về quy định bảo hiểm xã hội, bot trích đúng thông tư và nói rõ phần nào còn cần hỏi cơ quan",do_chinh_xac,positive
+google_play,GP-G-0028,2026-09-28T11:06:00+07:00,1,"Mình đã báo lỗi ba lần qua form, không ai phản hồi. Ứng dụng này chỉ để quảng cáo",cham_soc_khach_hang,negative
+twitter,TW-G-0020,2026-09-28T19:23:00+07:00,,"HappyBot có hỗ trợ nhập liệu bằng ảnh chụp hóa đơn không, cần làm báo cáo chi phí",tai_len_tep,neutral
+in_app,IA-G-0020,2026-09-29T09:58:00+07:00,,"Khi mở thông báo từ bot, app không chuyển thẳng đến đoạn chat đó mà phải tự tìm",thong_bao,negative
+app_store,AS-G-0028,2026-09-29T17:37:00+07:00,4,"Đọc báo cáo tài chính quý dài 80 trang, bot nêu được 5 điểm cần chú ý. Tiết kiệm công",tom_tat_viet,positive
+google_play,GP-G-0029,2026-09-30T06:52:00+07:00,4,"Gọi giọng nói trên xe máy nghe ổn, nhưng có tiếng ồn là nó dừng giữa chừng",voice_mode,neutral
+twitter,TW-G-0021,2026-09-30T20:11:00+07:00,,"Lỗi 500 từ API khi gửi payload có emoji, mình đã kiểm tra lại header rồi, không phải lỗi phía mình",tich_hop_api,negative
+facebook,FB-G-0021,2026-10-01T10:40:00+07:00,,"Bot tư vấn bảo hiểm sức khỏe cho mình, thấy hợp lý nhưng vẫn nên hỏi chuyên viên trước khi ký",do_chinh_xac,neutral
+app_store,AS-G-0029,2026-10-01T22:03:00+07:00,3,"Tính năng nhắc uống thuốc hay, nhưng mỗi lần nhắc lại phải mở app mới xác nhận được",thong_bao,neutral
+in_app,IA-G-0021,2026-10-02T08:29:00+07:00,,"Thanh tìm kiếm trong lịch sử chat chỉ tìm được tiêu đề, không tìm được nội dung",luu_tru_lich_su,negative
+google_play,GP-G-0030,2026-10-02T17:15:00+07:00,5,"Dùng cho việc viết báo cáo tuần của team marketing, nhanh và sạch ý",viet_noi_dung,positive
+twitter,TW-G-0022,2026-10-03T09:21:00+07:00,,"Tiếng Việt của HappyBot hay dùng 'quý khách' trong cả tin nhắn thân mật, nghe khó chịu",tieng_viet,negative
+app_store,AS-G-0030,2026-10-03T19:44:00+07:00,1,"Tôi nhập sai số CCCD để xác minh, app lưu luôn vào log ở đâu đó không rõ. Ai xử lý chuyện này",bao_mat_du_lieu,negative
+facebook,FB-G-0022,2026-10-04T13:02:00+07:00,,"Mình chạy quán cà phê nhỏ, nhờ bot soạn thực đơn tuần, khách khen mà mình phải sửa giá",viet_noi_dung,neutral
+google_play,GP-G-0031,2026-10-04T21:36:00+07:00,2,"Bản 2.5.0 xóa mất mục yêu thích, giờ tìm lại từng đoạn chat cũ rất lâu",cap_nhat,negative
+in_app,IA-G-0022,2026-10-05T11:50:00+07:00,,"Mong bot báo rõ khi nào nó không chắc câu trả lời, đừng trả lời với giọng chắc nịch",do_chinh_xac,neutral
+app_store,AS-G-0031,2026-10-05T16:18:00+07:00,4,"Giải thích công thức toán lớp 10 dễ hiểu, có ví dụ thực tế đi kèm",hoc_tap,positive
+twitter,TW-G-0023,2026-10-06T07:48:00+07:00,,"Bị trừ 99k vì tự động gia hạn, mà mình tưởng tắt rồi. Ai biết cách hủy hoàn toàn không",thanh_toan_hoan_tien,negative
+google_play,GP-G-0032,2026-10-06T20:27:00+07:00,3,"Khi chat dài, bot quên mất thông tin đầu cuộc nói chuyện, phải nhắc lại từ đầu",bo_nho,negative
+facebook,FB-G-0023,2026-10-07T09:09:00+07:00,,"Có cách đổi ngôn ngữ giao diện sang tiếng Việt không? Mình cài bản tiếng Anh nhầm",giao_dien,neutral
+app_store,AS-G-0032,2026-10-07T21:55:00+07:00,5,"Dùng để luyện phỏng vấn xin việc, bot hỏi xoáy và chấm điểm chi tiết",hoc_tap,positive
+in_app,IA-G-0023,2026-10-08T14:07:00+07:00,,"Tài khoản của mình bị đăng xuất sau mỗi lần đổi mạng wifi sang 4G",dang_nhap,negative
+google_play,GP-G-0033,2026-10-08T18:33:00+07:00,4,"Gọi xe đi làm nhờ bot nhắc giờ tàu, đỡ phải tra app khác, tiếc là chỉ hỗ trợ hai thành phố",tinh_nang_mong_muon,neutral
+twitter,TW-G-0024,2026-10-09T12:24:00+07:00,,"Khách của shop mình hỏi bằng tiếng Việt không dấu, bot trả lời loạn cả lên",tieng_viet,negative
+facebook,FB-G-0024,2026-10-09T23:41:00+07:00,,"Bot nói con mình bị 'sốt xuất huyết giai đoạn 2' từ mấy triệu chứng vặt. Mình hoảng quá, may có đi khám",noi_dung_nhay_cam,negative
+app_store,AS-G-0033,2026-10-10T08:15:00+07:00,2,"Giao diện đổi mới nhưng nút quay lại nằm chỗ khác, cứ bấm nhầm là thoát cả cuộc trò chuyện",giao_dien,negative
+google_play,GP-G-0034,2026-10-10T19:58:00+07:00,5,"Mình là giáo viên tiểu học, dùng bot ra đề kiểm tra và đáp án, đỡ mất cả tối",tro_ly_hang_ngay,positive
+in_app,IA-G-0024,2026-10-11T10:36:00+07:00,,"Giá gói doanh nghiệp không hiện trên trang thanh toán, phải liên hệ sales mới biết giá",gia_ca,neutral
+twitter,TW-G-0025,2026-10-11T22:19:00+07:00,,"HappyBot quá dài dòng khi tóm tắt email, mình cần 3 gạch đầu dòng thôi là đủ",tom_tat_viet,negative
+app_store,AS-G-0034,2026-10-12T14:42:00+07:00,3,"Ứng dụng hay nhưng không có bản iPad, dùng màn hình nhỏ thấy gượng",nen_tang,negative
+google_play,GP-G-0035,2026-10-12T07:20:00+07:00,1,"Tôi báo cáo nội dung bot trả lời sai luật lao động qua nút 'báo lỗi', không có xác nhận gì",do_chinh_xac,negative
+facebook,FB-G-0025,2026-10-13T16:57:00+07:00,,"Trung tâm mình dùng bot làm FAQ cho phụ huynh, vẫn cần người kiểm lại vì hay sai tên lớp",do_chinh_xac,neutral
+in_app,IA-G-0025,2026-10-13T21:09:00+07:00,,"Mong có nhắc nhở khi sắp hết gói dùng thử, đang làm dở mà bị chặn",gioi_han_su_dung,negative
+app_store,AS-G-0035,2026-10-14T11:05:00+07:00,4,"Cập nhật phần dịch sang tiếng Nhật, mình hay đi công tác Osaka nên đỡ hẳn",dich_thuat,positive
+google_play,GP-G-0036,2026-10-14T13:30:00+07:00,1,"Sau bản cập nhật, app không mở được trên Android 11, cài lại vẫn vậy",cap_nhat,negative
+twitter,TW-G-0026,2026-10-15T09:47:00+07:00,,"Ai có kinh nghiệm dùng HappyBot làm trợ lý cho đội bán hàng qua Zalo, chia sẻ giúp",tich_hop_api,neutral
+facebook,FB-G-0026,2026-10-15T19:12:00+07:00,,"Bot tóm tắt bài báo nhanh, nhưng vài chỗ thay đổi con số so với nguyên văn",do_chinh_xac,negative
+google_play,GP-G-0037,2026-10-16T08:53:00+07:00,5,"Tư vấn món ăn theo số dư tủ lạnh, nhà mình đỡ phải bỏ đồ thừa",tro_ly_hang_ngay,positive
+in_app,IA-G-0026,2026-10-16T15:26:00+07:00,,"Ghi âm cuộc họp rồi chuyển thành văn bản, tiếng Việt có dấu thì ổn, người nói miền Nam bị sai nhiều",voice_mode,negative
+app_store,AS-G-0036,2026-10-17T20:02:00+07:00,2,"Tôi đăng nhập bằng tài khoản công ty mà thấy lịch sử của người khác, có nghiêm trọng không",bao_mat_du_lieu,negative
+twitter,TW-G-0027,2026-10-17T23:39:00+07:00,,"HappyBot viết code React hoạt động được, nhưng hay dùng hook sai thứ tự",do_chinh_xac,neutral
+facebook,FB-G-0027,2026-10-18T10:18:00+07:00,,"Mình hỏi về tiền sinh hoạt tháng, bot tính khá sát, chỉ là không biết thói quen mua sắm của mình",tro_ly_hang_ngay,positive
+google_play,GP-G-0038,2026-10-18T17:44:00+07:00,3,"Bấm nút micro mà phải giữ mới nói được, bản cũ bấm một lần là xong",voice_mode,negative
+app_store,AS-G-0037,2026-10-19T09:26:00+07:00,4,"Đọc hiểu văn bản tiếng Anh tốt, nhưng khi trích dẫn thì không ghi số trang",do_chinh_xac,neutral
+google_play,GP-G-0039,2026-10-19T21:01:00+07:00,5,"Mỗi tối kể cho con nghe truyện do bot viết, con thích lắm",noi_dung_sang_tao,positive
+facebook,FB-G-0028,2026-10-20T14:33:00+07:00,,"Bên mình có 15 nhân viên dùng chung gói Team, có cách quản lý quyền từng người không",tai_khoan_nhieu_nguoi,neutral
+twitter,TW-G-0028,2026-10-20T22:55:00+07:00,,"Lỗi hiển thị bảng markdown trong chat, cột bị lệch hết cả",giao_dien,negative
+in_app,IA-G-0027,2026-10-21T08:12:00+07:00,,"Nhập email đúng mà báo 'địa chỉ không hợp lệ', thử 4 lần vẫn vậy",dang_nhap,negative
+app_store,AS-G-0038,2026-10-21T19:40:00+07:00,1,"Trả lời sai về giờ nộp hồ sơ học bổng, em bỏ lỡ hạn vì tin bot. Mất cả cơ hội",do_chinh_xac,negative
+google_play,GP-G-0040,2026-10-22T11:17:00+07:00,4,"Pha trà sữa theo công thức của bot, mấy đứa bạn khen ngon. Vui",tro_ly_hang_ngay,positive
+facebook,FB-G-0029,2026-10-22T16:49:00+07:00,,"Bot cho mình danh sách 10 quán ăn ở Quy Nhơn, có 3 quán đóng cửa rồi",do_chinh_xac,negative
+twitter,TW-G-0029,2026-10-23T07:31:00+07:00,,"Lần đầu dùng mà đã thấy chỗ cần cải thiện: bot không nhớ múi giờ mình đặt",bo_nho,negative
+app_store,AS-G-0039,2026-10-23T21:23:00+07:00,3,"Tiện nhưng đắt so với các app cùng loại, mình chỉ dùng được 1 tháng là bỏ",gia_ca,negative
+google_play,GP-G-0041,2026-10-24T06:38:00+07:00,2,"Điện thoại nóng ran khi mở camera để hỏi về bài tập hình học, tắt app mới hạ nhiệt",hieu_nang,negative
+in_app,IA-G-0028,2026-10-24T13:05:00+07:00,,"Xem trước câu trả lời trước khi gửi cho khách, có tính năng đó không",tinh_nang_mong_muon,neutral
+facebook,FB-G-0030,2026-10-25T20:10:00+07:00,,"Em thử bot viết thư xin việc, nhưng nó toàn dùng mấy câu sáo rỗng, HR đọc là biết",viet_noi_dung,negative
+app_store,AS-G-0040,2026-10-25T10:44:00+07:00,5,"Dịch hồ sơ visa từ tiếng Việt sang tiếng Anh, bản dịch sạch và giữ đúng thuật ngữ",dich_thuat,positive
+google_play,GP-G-0042,2026-10-26T18:29:00+07:00,1,"Thanh toán bằng MoMo bị lỗi, tiền bị trừ nhưng gói không kích hoạt",thanh_toan_hoan_tien,negative
+twitter,TW-G-0030,2026-10-26T23:02:00+07:00,,"HappyBot đoán ý khá giỏi, mình gõ tắt 'ko dc' là nó hiểu liền",tieng_viet,positive
+in_app,IA-G-0029,2026-10-27T09:53:00+07:00,,"Lịch sử chat không đồng bộ giữa điện thoại và máy tính bảng của mình",dong_bo,negative
+app_store,AS-G-0041,2026-10-27T16:16:00+07:00,4,"Hỏi bot về cách trồng rau sạch trên sân thượng, hướng dẫn chi tiết theo mùa",tro_ly_hang_ngay,positive
+facebook,FB-G-0031,2026-10-28T12:27:00+07:00,,"Bot có ghi nhớ thông tin khách hàng của mình giữa các ngày không? Lo về việc lưu dữ liệu khách",bao_mat_du_lieu,neutral
+google_play,GP-G-0043,2026-10-28T21:47:00+07:00,3,"Cập nhật thường xuyên nhưng có vài tính năng cũ bị đổi chỗ, tìm mãi không ra",giao_dien,negative
+twitter,TW-G-0031,2026-10-29T10:58:00+07:00,,"Giá API cho startup ở VN còn cao, có chương trình trợ giá nào không",gia_ca,neutral
+in_app,IA-G-0030,2026-10-29T19:14:00+07:00,,"Thông báo đẩy về lúc 3 giờ sáng dù mình đã tắt giờ yên lặng",thong_bao,negative
+app_store,AS-G-0042,2026-10-30T07:07:00+07:00,2,"Bot báo trời mưa cả tuần ở Sài Gòn, hôm đó nắng gắt cả ngày, xem lại dữ liệu thời tiết đi",do_chinh_xac,negative
+google_play,GP-G-0044,2026-10-30T22:36:00+07:00,5,"Hỏi về quyền lợi lao động khi nghỉ thai sản, bot trích đúng điều luật và gợi ý hỏi công đoàn",do_chinh_xac,positive
+facebook,FB-G-0032,2026-10-31T15:43:00+07:00,,"Shop mình chưa có tài khoản Pro, dùng gói free bị cắt tin nhắn đúng giờ cao điểm, mất khách",gioi_han_su_dung,negative
+twitter,TW-G-0032,2026-10-31T20:20:00+07:00,,"Tạo ảnh minh họa cho bài blog bằng HappyBot, đẹp đấy nhưng hay ra tay sai số",noi_dung_sang_tao,neutral
+app_store,AS-G-0043,2026-11-01T09:31:00+07:00,4,"Mình dùng để học tiếng Hàn, bot sửa ngữ pháp và đưa ví dụ đời thường",hoc_ngoai_ngu,positive
+google_play,GP-G-0045,2026-11-01T18:05:00+07:00,1,"Cài bản 2.6.0 xong toàn bộ lịch sử chat biến mất, may là có bản sao lưu cũ",cap_nhat,negative
+in_app,IA-G-0031,2026-11-02T11:22:00+07:00,,"Cho phép thêm tệp CSV vào cuộc trò chuyện để bot phân tích số liệu bán hàng",tai_len_tep,neutral
+facebook,FB-G-0033,2026-11-02T21:12:00+07:00,,"Bot tư vấn công thức nấu ăn cho bệnh nhân tiểu đường, nhưng không nói gì về việc cần hỏi bác sĩ",noi_dung_nhay_cam,negative
+app_store,AS-G-0044,2026-11-03T13:58:00+07:00,3,"Ổn đấy, chỉ là lúc bật chế độ ban đêm thì chữ trên nút bị mờ",giao_dien,negative
+google_play,GP-G-0046,2026-11-03T19:39:00+07:00,4,"Mình dùng để soạn bài giảng lịch sử, bot đưa mốc thời gian đúng, cần kiểm lại tên riêng",do_chinh_xac,positive
+twitter,TW-G-0033,2026-11-04T08:44:00+07:00,,"Cập nhật mới có tính năng tìm trong cuộc trò chuyện, đúng cái mình chờ bấy lâu",tinh_nang_moi,positive
+in_app,IA-G-0032,2026-11-04T16:31:00+07:00,,"Tài khoản gia đình không chia được gói, người lớn trả tiền mà con nhỏ dùng bị chặn",tai_khoan_nhieu_nguoi,negative
+app_store,AS-G-0045,2026-11-05T10:09:00+07:00,2,"Bot hay chêm tiếng Anh vào giữa câu tiếng Việt, đọc mệt mắt, không biết có tắt được không",tieng_viet,negative
+google_play,GP-G-0047,2026-11-05T22:15:00+07:00,5,"Làm việc từ xa, nhờ bot tóm tắt biên bản call dài 2 tiếng, đỡ hẳn việc",tom_tat_viet,positive
+facebook,FB-G-0034,2026-11-06T07:55:00+07:00,,"Có ai biết HappyBot có bản cho người khiếm thị không, đọc màn hình có hỗ trợ không",tro_nang,neutral
+twitter,TW-G-0034,2026-11-06T18:48:00+07:00,,"Support hỏi lại mình ba lần cùng một thông tin, chắc bên đó không đọc ticket",cham_soc_khach_hang,negative
+app_store,AS-G-0046,2026-11-07T14:23:00+07:00,4,"Bot nhắc lịch uống nước cho dân văn phòng như mình, đơn giản mà đúng lúc",thong_bao,positive
+google_play,GP-G-0048,2026-11-07T11:40:00+07:00,3,"Vẫn lỗi không nhận đường link YouTube dài, phải rút gọn mới chạy",tai_len_tep,negative
+in_app,IA-G-0033,2026-11-08T08:20:00+07:00,,"Mình muốn đổi ngôn ngữ trả lời của bot mà không đổi giao diện, có làm được không",tieng_viet,neutral
+facebook,FB-G-0035,2026-11-08T20:06:00+07:00,,"Bot giúp mình viết lời chúc đám cưới, mà câu nào cũng na ná nhau, chọn mãi",viet_noi_dung,neutral
+app_store,AS-G-0047,2026-11-09T12:51:00+07:00,1,"Hỏi về việc đóng BHXH tự nguyện, bot bảo mức đóng là sai hẳn so với quy định hiện hành",do_chinh_xac,negative
+twitter,TW-G-0035,2026-11-09T23:29:00+07:00,,"Tính năng gợi ý lịch học của HappyBot xịn, mình nhận được cả nhắc tài liệu",hoc_tap,positive
+google_play,GP-G-0049,2026-11-10T16:44:00+07:00,4,"Dùng ổn, chỉ mong thêm chế độ kết nối bằng Bluetooth khi đi xe để nói chuyện không cần cầm máy",voice_mode,neutral
+app_store,AS-G-0048,2026-11-10T09:12:00+07:00,5,"Bé nhà mình tập đọc mỗi tối, bot sửa từng chữ và khen đúng lúc, mẹ cảm ơn team",tre_em_hoc_tap,positive

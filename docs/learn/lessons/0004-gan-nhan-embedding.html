@@ -1,0 +1,202 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 4: Gắn nhãn và embedding</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b636e;--line:#e4e1da;--bg:#fbfaf7;--card:#fff;--accent:#2f6f5e;--soft:#eaf3ef;--good:#2e7d4f;--bad:#b3412e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Georgia,"Iowan Old Style",serif}
+main{max-width:680px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.85rem;line-height:1.2;margin:.2em 0 .5em}
+h2{font:700 1rem/1.3 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:2.6em 0 .3em}
+.meta,small,.tracker{font:14px/1.5 system-ui,sans-serif;color:var(--muted)}
+.tracker{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.tracker a,.tracker span{min-width:30px;text-align:center;padding:2px 8px;border:1px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
+.tracker .done{background:var(--soft)}
+.tracker .now{background:var(--accent);border-color:var(--accent);color:#fff}
+.bridge{font-style:italic;color:var(--muted);margin-top:0}
+.goal,.example,.task,.quiz{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:14px 0}
+.goal>:first-child,.example>:first-child,.task>:first-child,.quiz>:first-child{margin-top:0}
+.goal>:last-child,.example>:last-child,.task>:last-child,.quiz>:last-child{margin-bottom:0}
+.goal{border-left:4px solid var(--accent)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+.compare>*{margin:0;padding:8px 12px;background:var(--card);font-size:16px;line-height:1.45}
+.compare>small{background:var(--soft);font:600 13px/1.4 system-ui,sans-serif;color:var(--muted)}
+.term{font-weight:700;border-bottom:2px dotted var(--accent)}
+ol.steps{padding-left:1.3em} ol.steps li{margin:.5em 0}
+.see{display:block;font-size:16px;color:var(--good)}
+details{background:var(--soft);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font:600 15px system-ui,sans-serif}
+.quiz .q{font-weight:600}
+.quiz button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.quiz button.right{border-color:var(--good);background:#e6f3ea}
+.quiz button.wrong{border-color:var(--bad);background:#f8e8e4;text-decoration:line-through}
+.why{font-size:16px;color:var(--muted)}
+pre,code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:6px}
+pre{padding:12px;overflow-x:auto} code{padding:1px 4px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font:15px/1.45 system-ui,sans-serif;margin:14px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--card)}
+th{background:var(--soft);font-weight:600}
+.example.defense{border-left:4px solid #b8892e}
+nav.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:2.4em;font:15px system-ui,sans-serif}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<nav class="tracker" aria-label="Lộ trình">
+  <a class="done" href="0001-kien-truc-2-phut.html">1</a><a class="done" href="0002-gp0005-trong-db.html">2</a><a class="done" href="0003-nhap-file-che-pii.html">3</a><span class="now">4</span><a href="0005-gom-cum.html">5</a><a href="0006-agent-understand.html">6</a><a href="0007-act-ma-tran.html">7</a><a href="0008-man-hinh-toi-db.html">8</a>
+</nav>
+<p class="meta">Chặng 2: LISTEN · Bài 4/8 · khoảng 35 phút</p>
+<h1>Giải thích AI gắn nhãn và tạo vector cho GP-0005</h1>
+<p class="bridge">Bài 3 để GP-0005 nằm trong bảng với <code>feedback_text</code> sạch và <code>ai_analysis</code> còn trống. Hôm nay bạn xem ai điền hai ô đó, và cách hệ thống chịu được khi LLM trả lời sai.</p>
+<div class="goal">
+  <strong>Học xong, bạn có thể:</strong> kể một analysis run từ lúc bấm nút đến lúc <code>ai_analysis</code> và <code>embedding</code> được ghi, và trả lời "LLM sai thì sao".<br>
+  <strong>Chuẩn bị:</strong> mở <code>backend/app/jobs/analysis_runner.py</code> và <code>backend/app/services/enricher.py</code>.
+</div>
+
+<h2>1 · Vấn đề</h2>
+<p class="bridge">Phần này là chỗ tốn tiền nhất, nên hội đồng hay hỏi kỹ.</p>
+<div class="example">
+  <p><em>"Mỗi feedback gọi LLM một lần. Với 1000 feedback thì sao? LLM trả lời sai định dạng thì sao? Nó có tự bịa nhãn không?"</em></p>
+  <p>Trong file có <strong>GP-0005</strong>: <em>"Tôi gõ số điện thoại &lt;PHONE_NUMBER&gt; vào chat thì bot cứ lặp lại câu trả lời vô tận."</em> Hệ thống phải đọc câu này và kết luận: đây là lỗi (bug), người dùng bực bội, mức độ khá nặng.</p>
+</div>
+
+<h2>2 · Ý tưởng</h2>
+<p class="bridge">Để làm việc này an toàn và rẻ, hệ thống dùng ba ý: tập nhãn đóng, chuỗi dự phòng khi LLM sai định dạng, và chạy theo từng lượt có biên nhận.</p>
+<div class="compare">
+  <small>Chấm bài thi trắc nghiệm</small><small>Gắn nhãn feedback</small>
+  <p>Thầy chỉ được chọn đáp án A/B/C/D, không viết đáp án mới</p><p>Chỉ được chọn topic trong <span class="term">taxonomy</span> đang dùng (danh sách nhãn có <code>slug</code>); prompt cấm bịa nhãn</p>
+  <p>Không chắc thì để trống, không đoán bừa</p><p>Độ tin cậy topic dưới 0,60 → <code>uncategorized</code>, giữ lại feedback</p>
+  <p>Phiếu chấm sai mẫu thì chấm lại một lần</p><p>Chuỗi: json_schema → prompt-JSON → thử lại 1 lần → báo lỗi</p>
+  <p>Phiếu ghi số báo danh, không ghi họ tên</p><p><code>llm_call_logs</code> chỉ lưu metadata: model, độ trễ, token, lỗi</p>
+</div>
+<p><span class="term">Embedding</span> (nhắc lại từ bài 2) là dãy 1536 số đại diện cho nghĩa của câu, do API embedding tạo ra. Hai câu nghĩa gần nhau cho hai dãy số gần nhau, theo độ đo cosine. Nhờ thế bài 5 mới gom được các câu nói về cùng một vấn đề. <sup><a href="https://platform.openai.com/docs/guides/embeddings">[1]</a></sup></p>
+<p>Hai khái niệm khác: <span class="term">analysis run</span> là một lượt phân tích, có dòng riêng trong <code>analysis_runs</code>, ghi lại model và phiên bản prompt đã dùng (để tái lập kết quả). <span class="term">Biên nhận chi phí</span> (cost receipt) là bảng ước tính người dùng phải xác nhận trước khi chạy.</p>
+<p><small>Chỗ so sánh không khớp: thầy chấm thi không bị sai định dạng. LLM thì có lúc trả JSON hỏng, vì vậy mới cần chuỗi dự phòng. Ở e2e ngày 2026-10-02, 10 trên 35 dòng Google Play vẫn thất bại vì provider trả JSON sai và retry cũng hỏng.</small></p>
+
+<h2>3 · Xem làm mẫu</h2>
+<p class="bridge">Đi theo đúng một lượt chạy có GP-0005.</p>
+<ol class="steps">
+  <li><strong>Xem biên nhận.</strong> Trang <code>vault</code> gọi <code>POST /api/analysis/runs/preview</code> (<code>routes/analysis.py</code>, hàm <code>preview_analysis_run</code>). Người dùng thấy số mục và chi phí ước tính, mỗi lượt tối đa 100 mục.</li>
+  <li><strong>Bấm chạy.</strong> <code>create_analysis_run</code> (<code>routes/analysis.py:80</code>): khóa các dòng đủ điều kiện, so số mục với <code>confirmed_item_count</code> (lệch thì 409 <code>selection_changed</code>), tạo dòng <code>AnalysisRun</code> ghi sẵn model, prompt, embedding model; gán <code>analysis_run_id</code> cho các feedback; rồi <code>background_tasks.add_task(run_analysis, run.id)</code>.
+    <span class="see">Bạn sẽ thấy: API trả về <code>run_id</code> ngay, việc nặng chạy nền.</span></li>
+  <li><strong>Lấy việc.</strong> <code>run_analysis</code> (<code>analysis_runner.py:109</code>) chặn chạy trùng một run trong cùng tiến trình, rồi <code>_pending_items</code> (dòng 66) lấy các dòng của run mà <code>ai_analysis IS NULL</code>, kèm danh sách nhãn của taxonomy. Sau đó <code>db.expunge_all()</code> và <code>db.rollback()</code> trả kết nối DB trước khi gọi provider.</li>
+  <li><strong>Chạy song song có giới hạn.</strong> <code>process_items</code> (<code>analysis_workers.py:7</code>) dùng <code>ThreadPoolExecutor</code> với <code>ANALYSIS_WORKERS</code> luồng (mặc định 3, tối đa 4). Chỉ luồng chính ghi DB.</li>
+  <li><strong>Mỗi feedback hai lần gọi.</strong> <code>_compute_item</code> (dòng 91): <code>enrich_feedback(...)</code> rồi <code>embed_one(text)</code> + <code>store_embedding</code>. Cả hai chỉ nhận text đã che.</li>
+  <li><strong>Gắn nhãn.</strong> <code>enrich_feedback</code> (<code>enricher.py:120</code>) ghép prompt: khối taxonomy + feedback, gọi <code>chat_structured</code> (<code>llm_client.py:238</code>, <code>temperature: 0</code>), nhận <code>EnrichmentOut</code>. <code>finalize_enrichment</code> (dòng 70) áp quy tắc: bỏ topic dưới ngưỡng, rỗng thì <code>uncategorized=True</code>, cảm xúc rỗng thì <code>["neutral"]</code>.
+    <span class="see">Kết quả có dạng (ví dụ minh họa, không phải số đo thật): <code>{"topics": [...], "sentiment": "negative", "emotions": ["frustration"], "intent": "bug_report", "severity": "high", "confidence": 0.8, "analysis_version": "enrich-v3"}</code></span></li>
+  <li><strong>Ghi kết quả.</strong> Hàm <code>save</code> trong <code>_run_analysis</code> (dòng 126+): ghi <code>llm_call_logs</code>; <code>UPDATE feedback ... WHERE analysis_run_id = run AND ai_analysis IS NULL</code>; tăng <code>processed_count</code>. Lỗi do LLM (<code>LLMStructureError</code> hoặc <code>APIError</code>): thả claim, tăng <code>failed_count</code>, các dòng khác vẫn chạy.</li>
+</ol>
+<p>Chuỗi dự phòng trong <code>chat_structured</code>: Mode A gọi với <code>json_schema</code> → nếu hỏng, Mode B gửi prompt kèm schema và parse tay → nếu vẫn sai schema, gửi lại một lần kèm lỗi → cuối cùng ném <code>LLMStructureError</code>. Embedding có <code>tenacity</code> thử lại tối đa 4 lần, chờ tăng dần 2–30 giây (<code>embedder.py:95</code>).</p>
+
+<h2>4 · Tới lượt bạn</h2>
+<p class="bridge">Bạn tính và đọc code với số thật.</p>
+<div class="task">
+  <p><strong>Bài 1: Đếm lần gọi</strong></p>
+  <ol class="steps">
+    <li>Một lượt có 100 feedback, engine <code>llm</code>, mọi lần gọi đều thành công ngay ở Mode A.</li>
+    <li>Tính số lần gọi provider (enrich + embedding).</li>
+  </ol>
+  <p><strong>Xong khi:</strong> bạn ra một con số và nói được vì sao đó là mức tối thiểu.</p>
+  <details><summary>Đáp án</summary><p>100 lần enrich + 100 lần embedding = 200 lần. Đây là mức tối thiểu vì Mode B, retry hoặc tenacity sẽ cộng thêm.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 2: Khi nào lượt chạy bị coi là hỏng?</strong></p>
+  <ol class="steps">
+    <li>Trong <code>save</code>, tìm dòng <code>if failed_count * 2 &gt; max(total_count, 1)</code>.</li>
+    <li>Lượt có 40 mục. Sau bao nhiêu mục lỗi thì run chuyển <code>failed</code>?</li>
+  </ol>
+  <p><strong>Xong khi:</strong> bạn nêu được mốc chính xác.</p>
+  <details><summary>Đáp án</summary><p>Mục lỗi thứ 21. Với 20 lỗi: 40 &gt; 40 là sai, vẫn chạy tiếp. Với 21: 42 &gt; 40 là đúng, dừng. Quy tắc: quá một nửa số mục lỗi thì dừng lượt.</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 3: Ngưỡng 0,60</strong></p>
+  <ol class="steps">
+    <li>Mở <code>finalize_enrichment</code>. LLM trả topic <code>performance</code> với probability 0,55 và là topic duy nhất.</li>
+    <li>Viết ra <code>topics</code>, <code>uncategorized</code>, <code>topic_confidence</code> sau khi xử lý.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> ba giá trị đúng.</p>
+  <details><summary>Đáp án</summary><p><code>topics = []</code>, <code>uncategorized = True</code>, <code>topic_confidence = None</code>. Feedback được giữ, không bị xóa; <code>ENRICH_TOPIC_CONFIDENCE_FLOOR</code> mặc định 0,60 (<code>config.py:78</code>).</p></details>
+</div>
+
+<h2>5 · Kiểm tra nhanh</h2>
+<p class="bridge">Từ trí nhớ nhé.</p>
+<div class="quiz">
+  <p class="q">LLM trả về topic "pricing-bug" không có trong taxonomy. Hệ thống làm gì?</p>
+  <button data-correct>Không được phép: prompt chỉ cho chọn slug trong taxonomy, mục nào không đủ tin cậy thì thành uncategorized</button>
+  <button>Tự thêm "pricing-bug" vào taxonomy cho lần sau</button>
+  <button>Xóa feedback đó khỏi hệ thống</button>
+  <p class="why" hidden>Prompt enrich là bộ phân loại đóng (closed-set); mở rộng taxonomy là việc riêng, có người duyệt.</p>
+</div>
+<div class="quiz">
+  <p class="q">Ai ghi kết quả vào DB trong một analysis run?</p>
+  <button data-correct>Chỉ luồng điều phối; các luồng worker chỉ gọi provider</button>
+  <button>Mỗi luồng worker tự mở một transaction và ghi</button>
+  <button>Frontend ghi lại sau khi nhận kết quả</button>
+  <p class="why" hidden>Docstring <code>analysis_workers.py</code>: "only the caller thread persists results".</p>
+</div>
+<div class="quiz">
+  <p class="q">Server sập khi run đang chạy được 60/100 mục. Chạy lại run thì sao?</p>
+  <button data-correct>Chỉ xử lý 40 mục còn dở, 60 mục xong không bị gọi lại</button>
+  <button>Chạy lại cả 100 mục từ đầu</button>
+  <button>Run bị xóa và phải tạo biên nhận mới</button>
+  <p class="why" hidden>Việc còn dở được tìm bằng <code>ai_analysis IS NULL</code> trong <code>_pending_items</code>, nên mục đã xong không trả tiền lại.</p>
+</div>
+<div class="quiz">
+  <p class="q">Vì sao mỗi analysis run lưu sẵn tên model và phiên bản prompt?</p>
+  <button data-correct>Để biết kết quả do model và prompt nào tạo ra, và tái lập khi cần</button>
+  <button>Để model nhớ lại các lượt chạy trước</button>
+  <button>Để Langfuse tính tiền theo prompt</button>
+  <p class="why" hidden>Snapshot nằm trong <code>AnalysisRun</code> (model, <code>prompt_version</code>, <code>embedding_model</code>) ở <code>create_analysis_run</code>.</p>
+</div>
+
+<h2>6 · Tổng kết</h2>
+<p class="bridge">GP-0005 giờ có nhãn và vector.</p>
+<ul>
+  <li>Bấm chạy: biên nhận → xác nhận → run nền, mỗi mục 1 lần enrich + 1 lần embedding.</li>
+  <li>Kiểm soát LLM: taxonomy đóng, <code>temperature 0</code>, ngưỡng 0,60, chuỗi dự phòng, lỗi chỉ giết mục lỗi.</li>
+  <li><code>ai_analysis</code>, <code>embedding</code> và hai cột model/dim được ghi cùng lúc cho mỗi mục.</li>
+</ul>
+<div class="example defense">
+  <p><strong>Câu hỏi hội đồng:</strong> "LLM có thể sai hoặc bịa. Em tin kết quả gắn nhãn đến mức nào?"</p>
+  <p><strong>Trả lời mẫu:</strong> "Em giảm rủi ro ở bốn lớp: nhãn lấy từ taxonomy đóng nên không bịa nhãn mới; đầu ra bắt buộc đúng schema và được Pydantic kiểm, sai thì thử lại; độ tin cậy thấp thì xếp vào uncategorized thay vì ép nhãn; mọi lần gọi được ghi log và truy vết bằng Langfuse. Giới hạn em thừa nhận: ở một lần chạy thật có 10 trên 35 dòng Google Play thất bại do provider trả JSON sai, và nhãn là đề xuất để tổng hợp xu hướng, không phải sự thật tuyệt đối." <small>(Lưu ý: trong repo, thư mục docs/evidence không có tập đánh giá độ chính xác nhãn so với người gán. Nếu khóa luận của bạn có số đo đó, dẫn nó ở đây; nếu không, hãy nói thẳng đây là giới hạn. Đo thông lượng: docs/evidence/listen-throughput-2026-10-23.json, tăng tốc 2,54 lần với 3 luồng, đo bằng provider giả 1 giây nên chỉ để minh họa.)</small></p>
+</div>
+<p><strong>Bài sau:</strong> mỗi feedback đã có một dãy 1536 số. Bài 5 xem hệ thống dùng chúng để gom GP-0005 vào cụm "bot lặp câu trả lời" và vì sao có lúc không ra cụm nào.</p>
+<p><small><strong>Đọc thêm:</strong> <a href="https://platform.openai.com/docs/guides/embeddings">OpenAI — Embeddings guide</a>.<br>
+Nguồn: [1] OpenAI embeddings guide. · e2e_flow_report.md mục 2026-10-02. Hỏi tôi bất cứ điều gì về bài này.</small></p>
+
+<nav class="links">
+  <a href="0003-nhap-file-che-pii.html">← Bài 3: Nhập file và che PII</a>
+  <a href="../reference/phao-bao-ve.html">Phao bảo vệ</a>
+  <a href="0005-gom-cum.html">Bài 5: Gom cụm và xu hướng →</a>
+</nav>
+
+</main>
+<script>
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var btns = [].slice.call(q.querySelectorAll('button'));
+  var why = q.querySelector('.why');
+  for (var i = btns.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = btns[i]; btns[i] = btns[j]; btns[j] = t;
+  }
+  btns.forEach(function (b) { q.insertBefore(b, why); });
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.hasAttribute('data-correct')) {
+        b.classList.add('right');
+        btns.forEach(function (x) { x.disabled = true; });
+        if (why) why.hidden = false;
+      } else {
+        b.classList.add('wrong');
+        b.disabled = true;
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

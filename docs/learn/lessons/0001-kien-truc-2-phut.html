@@ -1,0 +1,227 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bài 1: Kiến trúc HappyNest trong 2 phút</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b636e;--line:#e4e1da;--bg:#fbfaf7;--card:#fff;--accent:#2f6f5e;--soft:#eaf3ef;--good:#2e7d4f;--bad:#b3412e}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:18px/1.65 Georgia,"Iowan Old Style",serif}
+main{max-width:680px;margin:0 auto;padding:24px 18px 80px}
+h1{font-size:1.85rem;line-height:1.2;margin:.2em 0 .5em}
+h2{font:700 1rem/1.3 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:2.6em 0 .3em}
+.meta,small,.tracker{font:14px/1.5 system-ui,sans-serif;color:var(--muted)}
+.tracker{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 6px}
+.tracker a,.tracker span{min-width:30px;text-align:center;padding:2px 8px;border:1px solid var(--line);border-radius:99px;color:inherit;text-decoration:none}
+.tracker .done{background:var(--soft)}
+.tracker .now{background:var(--accent);border-color:var(--accent);color:#fff}
+.bridge{font-style:italic;color:var(--muted);margin-top:0}
+.goal,.example,.task,.quiz{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:12px 18px;margin:14px 0}
+.goal>:first-child,.example>:first-child,.task>:first-child,.quiz>:first-child{margin-top:0}
+.goal>:last-child,.example>:last-child,.task>:last-child,.quiz>:last-child{margin-bottom:0}
+.goal{border-left:4px solid var(--accent)}
+.compare{display:grid;grid-template-columns:1fr 1fr;gap:1px;background:var(--line);border:1px solid var(--line);border-radius:10px;overflow:hidden;margin:14px 0}
+.compare>*{margin:0;padding:8px 12px;background:var(--card);font-size:16px;line-height:1.45}
+.compare>small{background:var(--soft);font:600 13px/1.4 system-ui,sans-serif;color:var(--muted)}
+.term{font-weight:700;border-bottom:2px dotted var(--accent)}
+ol.steps{padding-left:1.3em} ol.steps li{margin:.5em 0}
+.see{display:block;font-size:16px;color:var(--good)}
+details{background:var(--soft);border-radius:8px;padding:8px 12px;margin:8px 0}
+summary{cursor:pointer;font:600 15px system-ui,sans-serif}
+.quiz .q{font-weight:600}
+.quiz button{display:block;width:100%;text-align:left;margin:6px 0;padding:10px 12px;font:16px/1.4 system-ui,sans-serif;color:var(--ink);background:#fff;border:1px solid var(--line);border-radius:8px;cursor:pointer}
+.quiz button.right{border-color:var(--good);background:#e6f3ea}
+.quiz button.wrong{border-color:var(--bad);background:#f8e8e4;text-decoration:line-through}
+.why{font-size:16px;color:var(--muted)}
+pre,code{font:15px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:6px}
+pre{padding:12px;overflow-x:auto} code{padding:1px 4px;overflow-wrap:anywhere}
+table{width:100%;border-collapse:collapse;font:15px/1.45 system-ui,sans-serif;margin:14px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--card)}
+th{background:var(--soft);font-weight:600}
+.example.defense{border-left:4px solid #b8892e}
+nav.links{display:flex;flex-wrap:wrap;justify-content:space-between;gap:12px;margin-top:2.4em;font:15px system-ui,sans-serif}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+
+<nav class="tracker" aria-label="Lộ trình">
+  <span class="now">1</span><a href="0002-gp0005-trong-db.html">2</a><a href="0003-nhap-file-che-pii.html">3</a><a href="0004-gan-nhan-embedding.html">4</a><a href="0005-gom-cum.html">5</a><a href="0006-agent-understand.html">6</a><a href="0007-act-ma-tran.html">7</a><a href="0008-man-hinh-toi-db.html">8</a>
+</nav>
+<p class="meta">Chặng 1: Bản đồ · Bài 1/8 · khoảng 30 phút</p>
+<h1>Nói kiến trúc HappyNest trong 2 phút</h1>
+<p class="bridge">Bạn đã biết HappyNest làm gì. Hôm nay bạn sẽ biết nó được ráp từ những khối nào, và mỗi khối bắt đầu ở file nào.</p>
+<div class="goal">
+  <strong>Học xong, bạn có thể:</strong> nói kiến trúc HappyNest trong 2 phút: 4 khối, 3 chặng, 3 cổng duyệt.<br>
+  <strong>Chuẩn bị:</strong> VS Code mở repo; giấy và bút; điện thoại để tự ghi âm.
+</div>
+
+<h2>1 · Vấn đề</h2>
+<p class="bridge">Đây là câu hỏi gần như chắc chắn bạn sẽ gặp ngày mai.</p>
+<div class="example">
+  <p>Thầy cô hội đồng mở slide kiến trúc rồi hỏi: <em>"Khi PM bấm Import file review Google Play, chuyện gì xảy ra trong code?"</em></p>
+  <p>Trong file có dòng <strong>GP-0005</strong>: <em>"Tôi gõ số điện thoại 0901234567 vào chat thì bot cứ lặp lại câu trả lời vô tận."</em></p>
+  <p>Bạn biết hình vẽ trên slide, nhưng chưa chỉ được file nào nhận file CSV, file nào lưu nó, và số điện thoại kia đi đâu.</p>
+</div>
+
+<h2>2 · Ý tưởng</h2>
+<p class="bridge">Để trả lời, bạn cần nhìn hệ thống theo hai góc: <strong>khối</strong> (code chạy ở đâu) và <strong>chặng</strong> (code làm việc gì).</p>
+<p><strong>Góc 1 — 4 khối.</strong> Hãy nghĩ tới một quán ăn. Khách chỉ nói chuyện với quầy order. Người chạy bàn mang phiếu vào bếp. Bếp nấu, lấy đồ từ kho, và có lúc thuê đầu bếp ngoài.</p>
+<div class="compare">
+  <small>Ở quán ăn</small><small>Ở HappyNest</small>
+  <p>Quầy order — khách chỉ gặp ở đây</p><p>Frontend Next.js (<code>frontend/</code>, cổng 3000)</p>
+  <p>Người chạy bàn mang phiếu vào bếp</p><p><code>next.config.ts</code> chuyển mọi đường dẫn <code>/api/*</code> sang backend</p>
+  <p>Bếp, chia thành nhiều trạm nấu</p><p>Backend FastAPI (<code>backend/app/main.py</code>, cổng 8000)</p>
+  <p>Kho cất nguyên liệu và sổ sách</p><p>PostgreSQL + pgvector trên Supabase</p>
+  <p>Đầu bếp thuê ngoài, trả tiền theo từng món</p><p>LLM + embedding API (<code>llm_client.py</code>, <code>embedder.py</code>)</p>
+</div>
+<p>Người chạy bàn ấy là một <span class="term">proxy</span> (người chuyển tiếp): trình duyệt gửi tới Next.js, Next.js chuyển tiếp sang FastAPI. Nhờ vậy trình duyệt tưởng mình chỉ nói chuyện với một nơi, nên cookie đăng nhập đi kèm mà không cần cấu hình CORS. <sup><a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/rewrites">[1]</a></sup></p>
+<p>Mỗi trạm nấu trong bếp là một <span class="term">router</span>: một file gom các đường dẫn cùng nhóm. Ví dụ <code>routes/imports.py</code> lo mọi đường dẫn bắt đầu bằng <code>/api/imports</code>. <code>main.py</code> chỉ việc gắn từng router vào app. <sup><a href="https://fastapi.tiangolo.com/tutorial/bigger-applications/">[2]</a></sup></p>
+<p><small>Chỗ so sánh không khớp: quán thật không cần che tên khách trước khi đưa phiếu cho đầu bếp ngoài. HappyNest thì phải che số điện thoại, email… trước khi gửi cho LLM. Và vì đầu bếp ngoài tính tiền mỗi lần gọi, bước nào gọi LLM cũng cần người dùng bấm xác nhận.</small></p>
+
+<p><strong>Góc 2 — 3 chặng.</strong> Cùng 4 khối đó, công việc đi qua 3 chặng. Cuối mỗi chặng có một <span class="term">cổng duyệt</span> (human-in-the-loop gate): AI đề xuất, con người duyệt rồi mới đi tiếp.</p>
+<table>
+  <tr><th>Chặng</th><th>Làm gì với GP-0005</th><th>Cổng</th><th>Router</th></tr>
+  <tr><td>LISTEN (nghe)</td><td>Nhập CSV, che số điện thoại, gắn nhãn, tạo vector, gom cụm</td><td>G1: duyệt cách map cột</td><td><code>imports.py</code>, <code>analysis.py</code>, <code>admin.py</code></td></tr>
+  <tr><td>UNDERSTAND (hiểu)</td><td>Agent điều tra: "bot lặp câu trả lời" có đang tăng không?</td><td>G2: duyệt insight</td><td><code>agent.py</code> → <code>backend/understand_agent/</code></td></tr>
+  <tr><td>ACT (hành động)</td><td>Đề xuất việc cần làm, xếp vào ma trận ưu tiên</td><td>G3: chấp nhận / sửa action</td><td><code>actions.py</code> → <code>services/act_agent.py</code></td></tr>
+</table>
+
+<h2>3 · Xem làm mẫu</h2>
+<p class="bridge">Giờ dùng 4 khối để trả lời đúng câu hỏi ở phần 1: PM bấm Import file có GP-0005.</p>
+<ol class="steps">
+  <li><strong>Mở</strong> <code>frontend/components/importer/import-steps.tsx</code>, tìm <code>useCreateImport()</code> (dòng 127). Đây là quầy order: nút bấm gọi một hook.</li>
+  <li><strong>Mở</strong> <code>frontend/hooks/use-imports.ts</code> dòng 13–30. Hook đóng file vào <code>FormData</code> rồi gọi <code>apiFetch("/api/imports", { method: "POST" })</code>.
+    <span class="see">Bạn sẽ thấy: đường dẫn bắt đầu bằng <code>/api</code> — chưa hề nhắc tới cổng 8000.</span></li>
+  <li><strong>Mở</strong> <code>frontend/lib/api.ts</code>, hàm <code>apiFetch</code>. Nó gửi kèm cookie (<code>credentials: "include"</code>). Nếu nhận lỗi 401, nó đăng xuất và đưa về <code>/login</code>.</li>
+  <li><strong>Mở</strong> <code>frontend/next.config.ts</code> dòng 16–23. Đây là người chạy bàn: <code>/api/:path*</code> → <code>http://127.0.0.1:8000/api/:path*</code>.
+    <span class="see">Bạn sẽ thấy thêm <code>proxyTimeout: 300_000</code>: nới lên 5 phút vì gọi LLM có thể lâu hơn 30 giây.</span></li>
+  <li><strong>Mở</strong> <code>backend/app/main.py</code> dòng 158: <code>app.include_router(imports.router)</code>. Bếp nhận phiếu, giao cho trạm imports.</li>
+  <li><strong>Mở</strong> <code>backend/app/api/routes/imports.py</code> dòng 55–59 và 83–84. Router có <code>prefix="/api/imports"</code> và bắt buộc đăng nhập (<code>get_current_user</code>). Hàm <code>create_import</code> kiểm tra đuôi <code>.csv</code>, rồi gọi <code>stage_import</code>.</li>
+  <li><strong>Mở</strong> <code>backend/app/services/import_service.py</code> dòng 110–117. <code>stage_import</code> đọc và mô tả các cột, ghi một dòng vào bảng <code>imports</code> với trạng thái <code>profile_ready</code>.
+    <span class="see">Docstring ghi rõ: <em>"never invoke an LLM"</em>. Upload là bước miễn phí; gọi LLM để map cột là bước riêng, người dùng phải bấm.</span></li>
+</ol>
+<p>Vậy câu trả lời ngắn: <em>nút → hook → apiFetch → proxy Next.js → router imports → service → bảng <code>imports</code>.</em> GP-0005 chưa vào bảng <code>feedback</code> và chưa tới LLM. Nó chỉ vào sau Gate G1 (bài 3).</p>
+
+<h2>4 · Tới lượt bạn</h2>
+<p class="bridge">Giờ bạn làm: vẫn 4 khối đó, nhưng với nút khác.</p>
+<div class="task">
+  <p><strong>Bài 1: Nút "Chạy phân tích"</strong> (gần giống phần 3)</p>
+  <ol class="steps">
+    <li>Mở <code>frontend/app/(app)/vault/page.tsx</code>, tìm <code>useTriggerRun</code>.</li>
+    <li>Mở hook đó trong <code>frontend/hooks/use-analysis.ts</code>, ghi lại đường dẫn API.</li>
+    <li>Trong <code>main.py</code>, tìm router nào nhận đường dẫn đó, rồi tìm hàm xử lý.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> bạn viết được chuỗi 5 file, từ trang tới hàm backend.</p>
+  <details><summary>Gợi ý</summary><p>Đường dẫn bắt đầu bằng <code>/api/analysis</code>. Router tên giống chữ thứ hai.</p></details>
+  <details><summary>Đáp án</summary><p><code>vault/page.tsx</code> → <code>hooks/use-analysis.ts</code> (<code>useTriggerRun</code>, POST <code>/api/analysis/runs</code>) → <code>next.config.ts</code> → <code>main.py</code> (<code>analysis.router</code>) → <code>routes/analysis.py</code> hàm <code>create_analysis_run</code> (dòng 80–81).</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 2: Chặng UNDERSTAND</strong> (đổi một thứ: đi từ backend ngược lên)</p>
+  <ol class="steps">
+    <li>Mở <code>backend/app/api/routes/agent.py</code>, tìm decorator có <code>"/agent/runs"</code>.</li>
+    <li>Ghi lại đường dẫn đầy đủ (gộp với <code>prefix</code> ở dòng 47–48).</li>
+    <li>Tìm thư mục chứa code agent mà route này gọi tới.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> bạn nói được "POST … nằm ở file …, agent nằm ở thư mục …".</p>
+  <details><summary>Gợi ý</summary><p><code>prefix</code> ở đây chỉ là <code>/api</code>, nên đường dẫn đầy đủ = <code>/api</code> + phần trong decorator.</p></details>
+  <details><summary>Đáp án</summary><p>POST <code>/api/agent/runs</code> nằm ở <code>routes/agent.py</code> dòng 54. Code agent nằm ở <code>backend/understand_agent/</code> (graph, nodes, runner, state).</p></details>
+</div>
+<div class="task">
+  <p><strong>Bài 3: Nói thử 2 phút</strong> (việc thật cho ngày mai)</p>
+  <ol class="steps">
+    <li>Úp màn hình xuống. Vẽ 4 khối và 3 chặng lên giấy.</li>
+    <li>Bật ghi âm trên điện thoại. Nói kiến trúc như đang trước hội đồng.</li>
+    <li>Nghe lại. Đánh dấu chỗ bạn ngập ngừng.</li>
+  </ol>
+  <p><strong>Xong khi:</strong> dưới 2 phút, có đủ 4 khối, 3 chặng, 3 cổng, và lý do có cổng duyệt.</p>
+  <details><summary>Gợi ý</summary><p>Thứ tự: HappyNest làm gì (1 câu) → 4 khối → proxy → 3 chặng → 3 cổng → vì sao cần cổng.</p></details>
+  <details><summary>Bài nói mẫu</summary><p>"HappyNest giúp đội sản phẩm AI nghe phản hồi người dùng, hiểu vấn đề và quyết định hành động. Hệ thống có 4 khối: frontend Next.js, backend FastAPI, PostgreSQL có pgvector trên Supabase, và dịch vụ AI bên ngoài gồm LLM và embedding. Trình duyệt chỉ nói chuyện với Next.js; Next.js chuyển mọi đường dẫn /api sang FastAPI, nên cookie đăng nhập hoạt động mà không cần CORS. Công việc đi qua 3 chặng. LISTEN: nhập CSV, che thông tin cá nhân bằng Presidio, rồi AI gắn nhãn, tạo vector và gom cụm bằng HDBSCAN. UNDERSTAND: một agent LangGraph tự lập kế hoạch, gọi công cụ truy vấn dữ liệu, gom bằng chứng và đề xuất insight. ACT: từ insight, hệ thống đề xuất hành động và xếp vào ma trận ưu tiên. Mỗi chặng có một cổng duyệt của con người — G1 duyệt cách map cột, G2 duyệt insight, G3 chấp nhận hành động — vì AI có thể sai, và mỗi lần gọi LLM đều tốn tiền."</p></details>
+</div>
+
+<h2>5 · Kiểm tra nhanh</h2>
+<p class="bridge">Trả lời từ trí nhớ, đừng cuộn lên. Nhớ lại được mới là nhớ lâu.</p>
+<div class="quiz">
+  <p class="q">Hội đồng hỏi: "Frontend gọi /api mà sao không cần cấu hình CORS?"</p>
+  <button data-correct>Next.js chuyển tiếp /api sang FastAPI, trình duyệt chỉ thấy một nơi</button>
+  <button>Frontend và backend chạy chung trong cùng một tiến trình Python</button>
+  <button>Cookie đăng nhập được gửi thẳng tới cổng 8000 của backend</button>
+  <p class="why" hidden>Proxy trong next.config.ts giữ mọi yêu cầu ở cùng một nơi (same-origin), nên cookie httpOnly đi kèm tự nhiên.</p>
+</div>
+<div class="quiz">
+  <p class="q">PM vừa upload file có GP-0005. Lúc này GP-0005 đang ở đâu?</p>
+  <button data-correct>Chỉ trong file đã lưu và dòng imports trạng thái profile_ready</button>
+  <button>Đã có một dòng trong bảng feedback, số điện thoại đã bị che</button>
+  <button>Đã được gửi cho LLM để gắn nhãn chủ đề và mức độ</button>
+  <p class="why" hidden>stage_import chỉ mô tả cột, không gọi LLM. Dòng feedback chỉ được tạo sau khi duyệt Gate G1.</p>
+</div>
+<div class="quiz">
+  <p class="q">Bạn cần tìm code xử lý PATCH /api/actions/{id}. Mở file nào trước?</p>
+  <button data-correct>main.py để xem router nào, rồi routes/actions.py</button>
+  <button>frontend/app vì đường dẫn bắt đầu bằng /api</button>
+  <button>Thư mục alembic vì nó chứa mọi bảng và đường dẫn</button>
+  <p class="why" hidden>main.py gắn mọi router; tên router trùng nhóm đường dẫn, nên actions.py là trạm xử lý.</p>
+</div>
+<div class="quiz">
+  <p class="q">Hội đồng hỏi: "Vì sao upload xong hệ thống không tự gọi LLM luôn?"</p>
+  <button data-correct>Gọi LLM tốn tiền nên bước trả phí phải do người dùng bấm</button>
+  <button>LLM không đọc được file CSV nên phải chuyển sang JSON trước</button>
+  <button>File phải được tải lên Supabase Storage xong mới gọi được</button>
+  <p class="why" hidden>decisions.md 2026-08-30: upload dừng ở profile miễn phí; map cột bằng LLM là hành động trả phí, phải bấm rõ ràng.</p>
+</div>
+<div class="quiz">
+  <p class="q">Cổng G2 cho con người quyết định việc gì?</p>
+  <button data-correct>Duyệt insight agent đề xuất trước khi thành kết luận</button>
+  <button>Duyệt cách map cột CSV trước khi nhập vào bảng</button>
+  <button>Chấp nhận hoặc sửa điểm tác động của một action</button>
+  <p class="why" hidden>G1 = map cột (LISTEN), G2 = insight (UNDERSTAND), G3 = action (ACT).</p>
+</div>
+
+<h2>6 · Tổng kết</h2>
+<p class="bridge">Nhìn lại những gì bạn làm được.</p>
+<ul>
+  <li>4 khối: Next.js → (proxy) → FastAPI → PostgreSQL/pgvector, và LLM/embedding bên ngoài.</li>
+  <li>3 chặng LISTEN → UNDERSTAND → ACT, mỗi chặng kết thúc bằng một cổng duyệt G1/G2/G3.</li>
+  <li>Lần theo một nút bấm: nút → hook → <code>apiFetch</code> → proxy → <code>main.py</code> → router → service.</li>
+</ul>
+<div class="example defense">
+  <p><strong>Câu hỏi hội đồng hay gặp:</strong> "Sao không gộp frontend và backend làm một?"</p>
+  <p><strong>Trả lời mẫu:</strong> "Phần AI cần Python (Presidio, scikit-learn, LangGraph), còn giao diện cần React. Tách hai khối giúp mỗi phần dùng đúng công cụ của nó. Proxy của Next.js giữ cho hai khối trông như một nơi với trình duyệt, nên đăng nhập bằng cookie vẫn đơn giản."</p>
+</div>
+<p><strong>Bài sau:</strong> bạn đã biết GP-0005 đi qua những khối nào. Bài 2 mở bảng <code>feedback</code> để xem GP-0005 nằm ở cột nào sau mỗi chặng — và vì sao có hai cột chứa nội dung.</p>
+<p><small><strong>Đọc thêm:</strong> <a href="../../e2e_flow_report.md">docs/e2e_flow_report.md</a> — luồng 3 chặng đã chạy thật, có số liệu để dẫn khi bảo vệ.<br>
+Nguồn: [1] <a href="https://nextjs.org/docs/app/api-reference/config/next-config-js/rewrites">Next.js — rewrites</a> · [2] <a href="https://fastapi.tiangolo.com/tutorial/bigger-applications/">FastAPI — Bigger Applications (APIRouter)</a><br>
+Kẹt hoặc tò mò chỗ nào? Hỏi tôi bất cứ điều gì về bài này.</small></p>
+<nav class="links">
+  <span>← (bài đầu tiên)</span>
+  <a href="../reference/phao-bao-ve.html">Phao bảo vệ</a>
+  <a href="0002-gp0005-trong-db.html">Bài 2: GP-0005 trong database →</a>
+</nav>
+
+</main>
+<script>
+document.querySelectorAll('.quiz').forEach(function (q) {
+  var btns = [].slice.call(q.querySelectorAll('button'));
+  var why = q.querySelector('.why');
+  for (var i = btns.length - 1; i > 0; i--) {
+    var j = Math.floor(Math.random() * (i + 1)), t = btns[i]; btns[i] = btns[j]; btns[j] = t;
+  }
+  btns.forEach(function (b) { q.insertBefore(b, why); });
+  btns.forEach(function (b) {
+    b.addEventListener('click', function () {
+      if (b.hasAttribute('data-correct')) {
+        b.classList.add('right');
+        btns.forEach(function (x) { x.disabled = true; });
+        if (why) why.hidden = false;
+      } else {
+        b.classList.add('wrong');
+        b.disabled = true;
+      }
+    });
+  });
+});
+</script>
+</body>
+</html>

@@ -1,0 +1,131 @@
+<!doctype html>
+<html lang="vi">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Phao bảo vệ HappyNest</title>
+<style>
+:root{--ink:#1f2328;--muted:#5b636e;--line:#e4e1da;--bg:#fbfaf7;--card:#fff;--accent:#2f6f5e;--soft:#eaf3ef}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:17px/1.6 Georgia,"Iowan Old Style",serif}
+main{max-width:760px;margin:0 auto;padding:24px 16px 60px}
+h1{font-size:1.6rem;margin:.2em 0 .3em}
+h2{font:700 .95rem/1.3 system-ui,sans-serif;letter-spacing:.03em;text-transform:uppercase;color:var(--accent);margin:2em 0 .4em}
+.meta{font:14px/1.5 system-ui,sans-serif;color:var(--muted)}
+table{width:100%;border-collapse:collapse;font:15px/1.45 system-ui,sans-serif;margin:10px 0}
+th,td{border:1px solid var(--line);padding:6px 8px;text-align:left;vertical-align:top;background:var(--card)}
+th{background:var(--soft);font-weight:600}
+code{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:5px;padding:1px 4px;overflow-wrap:anywhere}
+pre{font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;background:#f1eee7;border-radius:8px;padding:10px 12px;overflow-x:auto}
+.box{background:var(--card);border:1px solid var(--line);border-left:4px solid var(--accent);border-radius:10px;padding:10px 16px}
+.warn{border-left-color:#b8892e}
+li{margin:.25em 0}
+a{color:var(--accent)}
+</style>
+</head>
+<body>
+<main>
+<h1>Phao bảo vệ HappyNest</h1>
+<p class="meta">Tra nhanh trước giờ bảo vệ. Mỗi mục ghi bài gốc. Mọi con số đã đối chiếu với code và docs/decisions.md; số nào chưa đo thì được ghi là giới hạn.</p>
+
+<h2>1. Kiến trúc trong 2 phút (Bài 1)</h2>
+<p class="box">HappyNest giúp đội sản phẩm AI nghe phản hồi người dùng, hiểu vấn đề và quyết định hành động. 4 khối: Next.js, FastAPI, PostgreSQL có pgvector (Supabase), và LLM + embedding bên ngoài. Next.js chuyển <code>/api</code> sang FastAPI nên cookie đăng nhập không cần CORS. 3 chặng: LISTEN (nhập CSV, che PII, gắn nhãn, tạo vector, gom cụm), UNDERSTAND (agent LangGraph điều tra, đề xuất insight), ACT (đề xuất hành động, ma trận ưu tiên). Mỗi chặng có cổng duyệt của người: G1 map cột, G2 insight, G3 action. Lý do: AI có thể sai, và mỗi lần gọi LLM tốn tiền.</p>
+<pre>nút → hook (hooks/use-*.ts) → apiFetch (lib/api.ts) → next.config.ts (proxy)
+→ main.py include_router → routes/*.py → services/*.py → bảng DB</pre>
+
+<h2>2. Bảng <code>feedback</code> (Bài 2)</h2>
+<table>
+  <tr><th>Cột</th><th>Ý nghĩa</th><th>Ai ghi, khi nào</th></tr>
+  <tr><td><code>raw_content</code></td><td>Nguyên văn, giữ kín</td><td>Import</td></tr>
+  <tr><td><code>feedback_text</code></td><td>Bản đã che PII; chỉ bản này ra ngoài</td><td>Import (<code>sanitize</code>)</td></tr>
+  <tr><td><code>data</code> / <code>source_meta</code></td><td>Chiều phân tích của sản phẩm / metadata riêng nguồn</td><td>Import (theo mapping G1)</td></tr>
+  <tr><td><code>ai_analysis</code></td><td>topics, sentiment, severity… ; NULL = chưa xử lý</td><td>Analysis run</td></tr>
+  <tr><td><code>embedding</code> + model + dim</td><td>Vector 1536 chiều</td><td>Analysis run</td></tr>
+  <tr><td><code>cluster_id</code></td><td>Cụm; NULL = chưa gom hoặc noise</td><td>Clustering</td></tr>
+</table>
+<p>15 bảng; <code>clusters</code> không có <code>product_id</code>. Rủi ro đã gặp: JSON <code>null</code> ≠ SQL NULL (decisions 2026-10-23).</p>
+
+<h2>3. Nhập file (Bài 3)</h2>
+<pre>profile_ready → mapping_generating → mapping_review → importing → imported (failed / cancelled)</pre>
+<ul>
+  <li>Upload và profile miễn phí, không gọi LLM. Mapping bằng LLM là hành động trả phí, bấm riêng (decisions 2026-08-30). Claim quá 5 phút thì được nhận lại.</li>
+  <li>5 quyết định mapping: MAP, PROMOTE, SOURCE_META, IGNORE, AMBIGUOUS (không thể approve máy móc). Bắt buộc có cột MAP vào <code>feedback_text</code>; hai cột không cùng một target.</li>
+  <li>PII: Presidio + regex Việt Nam (điện thoại, CCCD 12 số, email) + Stanza cho tên người. Spike S1: email/điện thoại/CCCD/URL/IP 100%, tên người 66,7%. Placeholder: <code>&lt;PHONE_NUMBER&gt;</code>, <code>&lt;EMAIL&gt;</code>, <code>&lt;PERSON&gt;</code>…</li>
+  <li>Mẫu GP-0005 sau che: "Tôi gõ số điện thoại &lt;PHONE_NUMBER&gt; vào chat thì bot cứ lặp lại câu trả lời vô tận. Annoying!"</li>
+</ul>
+
+<h2>4. Gắn nhãn và embedding (Bài 4)</h2>
+<ul>
+  <li>Mỗi feedback: 1 lệnh enrich + 1 lệnh embedding (tối thiểu 200 lệnh cho 100 mục). Tối đa 100 mục mỗi lượt, có biên nhận chi phí và <code>confirmed_item_count</code>.</li>
+  <li><code>ANALYSIS_WORKERS</code> mặc định 3 (1–4). Chỉ luồng điều phối ghi DB. Run dừng <code>failed</code> khi <code>failed_count × 2 &gt; total_count</code>.</li>
+  <li>Nhãn từ taxonomy đóng; topic dưới 0,60 → <code>uncategorized</code>; emotions rỗng → <code>["neutral"]</code>; <code>temperature = 0</code>.</li>
+  <li>Chuỗi dự phòng: json_schema → prompt-JSON → thử lại 1 lần → <code>LLMStructureError</code>. Embedding: tenacity 4 lần, chờ 2–30 giây.</li>
+  <li>Số liệu thật: e2e 2026-10-02 nhập 131/135 dòng; Google Play 25/35 gắn nhãn được (10 dòng provider trả JSON sai). Tăng tốc 2,54× với 3 luồng (provider giả 1 giây, chỉ minh họa).</li>
+</ul>
+
+<h2>5. Gom cụm và xu hướng (Bài 5)</h2>
+<table>
+  <tr><th>Chỉ số</th><th>Công thức</th></tr>
+  <tr><td>HDBSCAN</td><td>metric cosine, <code>CLUSTER_MIN_SIZE</code> = 10 (mặc định); nhãn −1 = noise → <code>cluster_id</code> trống</td></tr>
+  <tr><td>Cửa sổ</td><td>30 ngày: kỳ nay [now−30, now], kỳ trước [now−60, now−30)</td></tr>
+  <tr><td><code>growth_ratio</code></td><td>(cụm nay ÷ tổng nay) ÷ (cụm trước ÷ tổng trước); trần 9,99</td></tr>
+  <tr><td><code>is_spike</code></td><td>có ratio, kỳ nay ≥ 5, ratio ≥ 2,0</td></tr>
+  <tr><td><code>is_emerging</code></td><td>kỳ trước = 0 và kỳ nay ≥ 3</td></tr>
+  <tr><td><code>suggested_priority</code></td><td>0,5×min(n÷50, 1) + 0,3×(spike hoặc emerging) + 0,2×(tỷ lệ high/critical)</td></tr>
+</table>
+<ul>
+  <li>Spike S4: 3/3 cụm đúng, noise 7,5–8,5% (thực 10%), 0,165 giây. 25 dòng đầu → 0 cụm, 100% noise; trung vị độ giống 0,32 (decisions 2026-08-26). e2e 2026-10-02: 121 dòng, <code>CLUSTER_MIN_SIZE</code> = 4 → 2 cụm (24 và 11).</li>
+  <li>Từ 2026-11-05 clustering chạy theo từng product.</li>
+</ul>
+
+<h2>6. Agent UNDERSTAND (Bài 6)</h2>
+<pre>load_context → planner ─tool→ dispatch → evaluator → planner …
+planner ─synthesize→ synthesizer → persist_insight [INTERRUPT G2] → apply_decision</pre>
+<ul>
+  <li>9 tool (<code>app/analytics/tools.py</code>); LLM chỉ chọn tên tool + tham số, không viết SQL.</li>
+  <li>Giới hạn: <code>UNDERSTAND_MAX_ITERATIONS</code> = 8; <code>UNDERSTAND_LLM_BUDGET_PER_RUN</code> = 18; dừng khi evaluator báo đủ 2 lần liên tiếp; lặp lại cùng tool+params thì tổng hợp; <code>recursion_limit</code> = 3×8+10 = 34.</li>
+  <li>Bước đầu cứng: <code>aggregate_feedback(group_by=topic)</code>. Câu hỏi về xu hướng bắt buộc có <code>compare_periods</code>.</li>
+  <li>G2: 4 lựa chọn — approve (approved), edit (edited, che lại), reject (rejected), investigate_more (investigating, quay lại planner). <code>reviewer_id</code> lấy từ token.</li>
+  <li>State lưu Postgres (checkpoint, <code>thread_id = understand-&lt;run_id&gt;</code>); S5: resume sau khi tắt tiến trình, side effect đúng 1 lần.</li>
+  <li>Thời gian: ~12,5 phút khi model chậm (2026-09-24); ~159 giây sau tối ưu (2026-11-05).</li>
+</ul>
+
+<h2>7. ACT (Bài 7)</h2>
+<pre>priority = impact×0,4 + urgency×0,3 + confidence×10×0,2 + (10 − effort)×0,1</pre>
+<table>
+  <tr><th></th><th>Effort ≤ 5</th><th>Effort &gt; 5</th></tr>
+  <tr><th>Impact ≥ 5</th><td>quick_wins</td><td>strategic_investments</td></tr>
+  <tr><th>Impact &lt; 5</th><td>low_priority</td><td>reconsider</td></tr>
+</table>
+<ul>
+  <li>8 business function; chỉ function có relevance ≥ 0,5 sinh action; 1 lệnh LLM gộp định tuyến + đề xuất + ước lượng. Chỉ chạy trên insight <code>approved</code> hoặc <code>edited</code> (409 nếu khác).</li>
+  <li>G3: <code>PATCH /api/actions/{id}</code>, giá trị người ở <code>human_*</code>, giá trị agent giữ nguyên, ghi <code>decision_logs</code>. Tạo lại action chỉ xóa <code>proposed</code>.</li>
+  <li>Closed loop: <code>delta_ratio = (sau − trước) ÷ trước</code> trong cửa sổ <code>IMPACT_WINDOW_DAYS</code>; chỉ là tương quan.</li>
+</ul>
+
+<h2>8. Giao diện và bảo mật (Bài 8)</h2>
+<table>
+  <tr><th>Màn hình</th><th>API chính</th></tr>
+  <tr><td><code>/importer</code></td><td>POST <code>/api/imports</code>, <code>/mapping/proposal</code>, <code>/mapping/decision</code> (G1)</td></tr>
+  <tr><td><code>/taxonomy</code></td><td><code>/api/taxonomies</code>, <code>/generate</code>, <code>/apply</code></td></tr>
+  <tr><td><code>/vault</code></td><td>GET <code>/api/feedbacks</code>, POST <code>/api/analysis/runs</code></td></tr>
+  <tr><td><code>/data-graph</code></td><td>POST <code>/api/agent/runs</code>, <code>/runs/{id}/decision</code> (G2)</td></tr>
+  <tr><td><code>/reports</code></td><td>GET <code>/api/insights</code>, <code>/api/reports/summary</code></td></tr>
+  <tr><td><code>/matrix</code>, <code>/stakeholders</code></td><td><code>/insights/{id}/actions</code>, PATCH <code>/api/actions/{id}</code> (G3)</td></tr>
+</table>
+<p>Đăng nhập: JWT HS256 trong cookie httpOnly, SameSite=Lax, Secure khi prod; mật khẩu Argon2; quyền dữ liệu theo <code>owned_product_ids</code>; Google OAuth Authorization Code.</p>
+
+<h2 class="warn">Giới hạn cần nói thẳng</h2>
+<ul class="box warn">
+  <li>Dữ liệu demo nhỏ (khoảng 35 đến 131 dòng); chưa nói chuyện mở rộng quy mô.</li>
+  <li>Nhãn LLM chưa có tập so sánh với người gán trong <code>docs/evidence</code> (nếu khóa luận có số đo, dẫn số đó).</li>
+  <li>Tên người trong PII chỉ bắt khoảng 66,7% ở spike S1.</li>
+  <li>Điểm ưu tiên dựa vào ước lượng LLM và trọng số tự chọn, chưa kiểm chứng thực nghiệm.</li>
+  <li>Đo hiệu quả action chỉ là tương quan. Độ trễ và lỗi JSON phụ thuộc provider.</li>
+</ul>
+
+<h2>Câu "vì sao chọn X"</h2>
+<p>Mọi quyết định có Context / Decision / Alternatives / Consequence trong <a href="../../decisions.md">docs/decisions.md</a>. Khi quên số, nói: "Quyết định này em ghi ở decisions.md ngày …" và đừng đoán.</p>
+</main>
+</body>
+</html>
