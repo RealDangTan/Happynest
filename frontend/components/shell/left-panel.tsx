@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { House, LifeBuoy, MessageCircle, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
+import { LifeBuoy, PanelLeftClose, PanelLeftOpen, Settings } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { STAGES, STAGE_TONE, TONE_CLASSES, type StageTone } from "@/lib/navigation";
 import { useT } from "@/lib/i18n";
@@ -11,8 +11,6 @@ import { Button } from "@/components/ui/button";
 import { ScrollArea } from "@/components/ui/scroll-area";
 import { Separator } from "@/components/ui/separator";
 import { usePanel } from "./panel-provider";
-import { useChat } from "./chat-provider";
-import { ChatThread } from "./chat-thread";
 import { WhatsNew } from "./whats-new";
 
 function NavItem({
@@ -86,44 +84,9 @@ function NavItem({
   );
 }
 
-function SegmentButton({
-  active,
-  collapsed,
-  label,
-  icon: Icon,
-  onClick,
-}: {
-  active: boolean;
-  collapsed: boolean;
-  label: string;
-  icon: React.ComponentType<{ className?: string }>;
-  onClick: () => void;
-}) {
-  return (
-    <button
-      type="button"
-      onClick={onClick}
-      title={label}
-      aria-label={label}
-      aria-pressed={active}
-      className={cn(
-        "flex min-w-0 items-center justify-center gap-1.5 rounded-md py-1 text-sm whitespace-nowrap transition-colors outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring",
-        collapsed ? "size-8 p-0" : "px-2",
-        active
-          ? "bg-sidebar-primary font-medium text-sidebar-primary-foreground"
-          : "text-sidebar-foreground/70 hover:text-sidebar-foreground",
-      )}
-    >
-      <Icon className="size-4 shrink-0" />
-      {!collapsed ? <span className="min-w-0 truncate">{label}</span> : null}
-    </button>
-  );
-}
-
 export function LeftPanel() {
   const { collapsed, toggle, mobileOpen, setMobileOpen } = usePanel();
-  const { chatOpen, openChat, closeChat } = useChat();
-  const pathname = usePathname();
+    const pathname = usePathname();
   const t = useT();
   // Số việc chờ theo màn — chỉ là gợi ý, điều hướng vẫn tự do theo ba chặng.
   const { journey } = useJourney();
@@ -145,8 +108,7 @@ export function LeftPanel() {
       }
     : {};
   // Fully separate tabs: Chat replaces the dock content, Home brings it back.
-  const tab: "home" | "chat" = chatOpen ? "chat" : "home";
-  const compact = tab === "home" && collapsed && !mobileOpen;
+    const compact = collapsed && !mobileOpen;
   const utilities = [
     { href: "/help", label: t.panel.helpContact, icon: LifeBuoy },
     { href: "/settings", label: t.profile.settings, icon: Settings },
@@ -166,7 +128,7 @@ export function LeftPanel() {
       <aside
         className={cn(
           "fixed inset-y-0 left-0 z-50 flex max-w-full flex-col border-r border-sidebar-border bg-sidebar text-sidebar-foreground transition-[width,transform] duration-200 motion-reduce:transition-none",
-          tab === "chat" ? "w-80" : compact ? "w-14" : "w-64",
+          compact ? "w-14" : "w-64",
           // mobile: slide in/out
           mobileOpen ? "translate-x-0" : "-translate-x-full md:translate-x-0",
         )}
@@ -182,7 +144,6 @@ export function LeftPanel() {
             href="/importer"
             className="flex min-w-0 items-center gap-2 outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring"
             onClick={() => {
-              closeChat();
               setMobileOpen(false);
             }}
           >
@@ -191,7 +152,7 @@ export function LeftPanel() {
               <span className="truncate font-heading text-base">Happynest</span>
             ) : null}
           </Link>
-          {tab === "home" && !compact ? (
+          {!compact ? (
             <button
               onClick={toggle}
               className="ml-auto hidden rounded-md p-1.5 text-sidebar-foreground/60 hover:bg-sidebar-accent hover:text-sidebar-foreground outline-none focus-visible:ring-2 focus-visible:ring-sidebar-ring md:block"
@@ -215,47 +176,13 @@ export function LeftPanel() {
           </Button>
         ) : null}
 
-        {/* segmented control */}
-        <div
-          className={cn(
-            "shrink-0 px-4 pb-4",
-            compact && "flex justify-center px-0 pb-3",
-          )}
-        >
-          <div
-            className={cn(
-              "grid gap-1 rounded-lg bg-sidebar-accent/60 p-1",
-              compact ? "grid-cols-1" : "grid-cols-2",
-            )}
-            role="group"
-            aria-label={t.panel.sections}
-          >
-            <SegmentButton
-              active={tab === "home"}
-              collapsed={compact}
-              label={t.panel.home}
-              icon={House}
-              onClick={() => closeChat()}
-            />
-            <SegmentButton
-              active={tab === "chat"}
-              collapsed={compact}
-              label={t.panel.chat}
-              icon={MessageCircle}
-              onClick={() => {
-                if (!chatOpen) openChat();
-              }}
-            />
-          </div>
-        </div>
-
         {/* Home tab: the six-screen journey + frozen utilities footer */}
-        <div className={cn("min-h-0 flex-1 flex-col", tab === "home" ? "flex" : "hidden")}>
+        <div className={cn("min-h-0 flex-1 flex-col", "flex")}>
           <ScrollArea className="min-h-0 flex-1">
             <nav
               className={cn(
                 "pb-4",
-                compact ? "px-1" : "px-4",
+                compact ? "px-1" : "px-4 pt-5",
               )}
               aria-label="Panel"
             >
@@ -338,10 +265,6 @@ export function LeftPanel() {
           </nav>
         </div>
 
-        {/* Chat tab: the dock becomes the chat — no utilities footer */}
-        <div className={cn("min-h-0 flex-1", tab === "chat" ? "flex" : "hidden")}>
-          <ChatThread />
-        </div>
       </aside>
     </>
   );

@@ -411,6 +411,39 @@ export type AgentRunStatusResponse = {
 
 export type AgentDecision = "approve" | "edit" | "investigate_more" | "reject";
 
+/** 1 dòng lịch sử điều tra (GET /api/agent/runs — plan 44). */
+export type AgentRunSummary = {
+  run_id: string;
+  /** Câu hỏi đã qua Presidio, đọc từ checkpoint; null nếu chưa đọc được. */
+  question: string | null;
+  status: AgentRunStatus | (string & {});
+  started_at: string;
+  completed_at: string | null;
+  title: string | null;
+  insight_status: string | null;
+};
+
+export type AgentRunListResponse = { items: AgentRunSummary[] };
+
+/** 1 lượt Gate #2 đã quyết — bản nháp lúc đó + quyết định. */
+export type AgentReviewTurn = {
+  insight_id: string;
+  action: AgentDecision | (string & {});
+  reason: string | null;
+  draft_title: string;
+  draft_finding: string;
+  finding_confidence: number | null;
+  edited_title: string | null;
+  edited_finding: string | null;
+  created_at: string;
+};
+
+export type AgentRunTimeline = {
+  run_id: string;
+  question: string | null;
+  reviews: AgentReviewTurn[];
+};
+
 // ------------------------------------------------------------------ actions (ACT shape)
 
 export type BusinessFunction =
@@ -567,4 +600,31 @@ export type ReportSummary = {
   by_sentiment: Record<string, number>;
   top_categories: { category: string; count: number }[];
   emerging: EmergingClusterItem[];
+};
+
+/** GET /api/agent/runs/{id}/graph — đường đi graph UNDERSTAND (plan 45). */
+export type AgentGraphStep = {
+  seq: number;
+  node: string;
+  status: "done" | "running" | "waiting";
+  started_at: string;
+  duration_ms: number | null;
+  action: string | null;
+  tool: string | null;
+  iteration: number | null;
+  sufficient: boolean | null;
+  tool_ok: boolean | null;
+  final_status: string | null;
+  thought: string | null;
+  input: string | null;
+  output: string | null;
+};
+
+export type AgentGraph = {
+  run_id: string;
+  run_status: string;
+  nodes: string[];
+  edges: { source: string; target: string; conditional: boolean }[];
+  steps: AgentGraphStep[];
+  current_node: string | null;
 };

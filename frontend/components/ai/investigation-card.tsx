@@ -83,7 +83,7 @@ export function FindingReview({ pending, busy, onSubmit }: {
 /** Đồng hồ + bước hiện tại ngay trên thẻ (không giấu trong "Hoạt động"):
  * người dùng phân biệt được "đang chạy" với "treo", và biết phải làm gì khi
  * cuộc điều tra lâu hơn thường lệ (QA HN-016). */
-function RunningProgress({startedAt, step, collected, onRetry, onOpenActivity}: {
+export function RunningProgress({startedAt, step, collected, onRetry, onOpenActivity}: {
   startedAt?: string | null; step: string; collected: number; onRetry?: () => void; onOpenActivity: () => void;
 }) {
   const [now, setNow] = useState(() => Date.now());

@@ -49,6 +49,44 @@ class AgentTraceOut(BaseModel):
     items: list[AgentTraceRowOut]
 
 
+class AgentRunSummaryOut(BaseModel):
+    """1 dòng lịch sử điều tra (màn Khám phá dạng chat — plan 44)."""
+
+    run_id: UUID
+    # Câu hỏi đã qua Presidio, đọc từ checkpoint LangGraph; null nếu chưa đọc được
+    question: str | None
+    # running | pending_approval | completed | failed | cancelled
+    status: str
+    started_at: datetime
+    completed_at: datetime | None
+    title: str | None  # tiêu đề kết luận mới nhất của run
+    insight_status: str | None
+
+
+class AgentRunListOut(BaseModel):
+    items: list[AgentRunSummaryOut]
+
+
+class AgentReviewTurnOut(BaseModel):
+    """1 lượt Gate #2 đã quyết: bản nháp lúc đó + quyết định của người duyệt."""
+
+    insight_id: UUID
+    action: str  # approve | edit | investigate_more | reject
+    reason: str | None
+    draft_title: str
+    draft_finding: str
+    finding_confidence: float | None
+    edited_title: str | None
+    edited_finding: str | None
+    created_at: datetime
+
+
+class AgentRunTimelineOut(BaseModel):
+    run_id: UUID
+    question: str | None
+    reviews: list[AgentReviewTurnOut]
+
+
 class AgentRunStatusOut(BaseModel):
     run_id: UUID
     status: str
@@ -103,3 +141,37 @@ class InsightOut(BaseModel):
 class InsightsListOut(BaseModel):
     items: list[InsightOut]
     total: int
+
+
+class GraphEdgeOut(BaseModel):
+    source: str
+    target: str
+    conditional: bool
+
+
+class GraphStepOut(BaseModel):
+    """Một lần node của graph chạy. status: done | running | waiting (đậu Gate #2)."""
+
+    seq: int
+    node: str
+    status: str
+    started_at: datetime
+    duration_ms: int | None = None
+    action: str | None = None
+    tool: str | None = None
+    iteration: int | None = None
+    sufficient: bool | None = None
+    tool_ok: bool | None = None
+    final_status: str | None = None
+    thought: str | None = None
+    input: str | None = None
+    output: str | None = None
+
+
+class AgentGraphOut(BaseModel):
+    run_id: UUID
+    run_status: str
+    nodes: list[str]
+    edges: list[GraphEdgeOut]
+    steps: list[GraphStepOut]
+    current_node: str | None

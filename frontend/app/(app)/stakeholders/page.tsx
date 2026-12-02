@@ -282,7 +282,7 @@ function Stakeholders({ initialReportId }: { initialReportId: string | null }) {
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[11rem_minmax(0,1fr)_minmax(16rem,22rem)]">
         {/* By department */}
-        <aside aria-labelledby="stakeholder-departments" className="flex flex-wrap items-center gap-1 self-start rounded-xl border bg-card p-2 xl:flex-col xl:items-stretch">
+        <aside aria-labelledby="stakeholder-departments" className="flex flex-wrap items-center gap-1 self-start rounded-xl border bg-card p-2 xl:sticky xl:top-20 xl:flex-col xl:items-stretch">
           <h2 id="stakeholder-departments" className="w-full px-2 pb-1 text-xs font-semibold tracking-wide text-muted-foreground uppercase">
             Theo phòng ban
           </h2>
@@ -320,7 +320,8 @@ function Stakeholders({ initialReportId }: { initialReportId: string | null }) {
           ))}
         </aside>
 
-        {/* Actions table */}
+        {/* Actions table — cột giữa dính đầu khi cuộn, cùng cột phòng ban */}
+        <div className="flex min-w-0 flex-col gap-4 self-start xl:sticky xl:top-20">
         {actions.isError ? (
           <Alert variant="destructive">
             <AlertTitle>Chưa tải được hành động</AlertTitle>
@@ -392,6 +393,7 @@ function Stakeholders({ initialReportId }: { initialReportId: string | null }) {
             onSelect={setSelectedId}
           />
         )}
+        </div>
 
         {/* WHAT panel */}
         <Card size="sm" className="self-start xl:sticky xl:top-20">

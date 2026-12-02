@@ -3,7 +3,9 @@
 POST /api/agent/runs              : trigger investigation (user question HOẶC
                                     system signal) → 200 {run_id} ngay; graph
                                     chạy background thread tới interrupt.
+GET  /api/agent/runs              : lịch sử điều tra (câu hỏi + trạng thái) — plan 44
 GET  /api/agent/runs/{id}         : status + interrupt payload (pending_approval)
+GET  /api/agent/runs/{id}/timeline: câu hỏi + các lượt Gate #2 đã quyết — plan 44
 POST /api/agent/runs/{id}/decision: Gate #2 — approve | edit | investigate_more | reject
 GET  /api/insights                : insights (shape mới, evidence mở rộng)
 """
@@ -29,10 +31,17 @@ from app.models.llm_call_log import LlmCallLog
 from app.models.user import User
 from app.schemas.agent import (
     AgentDecisionIn,
+    AgentReviewTurnOut,
     AgentRunCreatedOut,
     AgentRunCreateIn,
+    AgentRunListOut,
     AgentRunStatusOut,
+    AgentRunSummaryOut,
+    AgentRunTimelineOut,
+    AgentGraphOut,
     AgentTraceOut,
+    GraphEdgeOut,
+    GraphStepOut,
     AgentTraceRowOut,
     EvidenceRefOut,
     InsightsListOut,
@@ -42,6 +51,7 @@ from app.schemas.agent import (
 )
 from app.models.enums import InsightReviewAction, RunStatus
 from app.models.insight_review import InsightReview
+from app.services import agent_history
 from understand_agent import runner as understand_runner
 
 router = APIRouter(
@@ -112,6 +122,68 @@ def _run_progress(db: Session, run: AnalysisRun) -> RunProgressOut | None:
     )
 
 
+@router.get("/agent/runs")
+def list_agent_runs(
+    product_id: uuid.UUID | None = Query(default=None),
+    limit: int = Query(default=30, ge=1, le=100),
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AgentRunListOut:
+    """Lịch sử điều tra mới nhất trước — câu hỏi, trạng thái, tiêu đề kết luận."""
+    conditions = [AnalysisRun.prompt_version == agent_history.UNDERSTAND_PROMPT_VERSION]
+    if product_id is not None:
+        product_or_404(db, product_id, current_user)
+        conditions.append(AnalysisRun.product_id == product_id)
+    else:
+        conditions.append(AnalysisRun.product_id.in_(owned_product_ids(db, current_user)))
+    runs = db.scalars(
+        select(AnalysisRun).where(*conditions).order_by(AnalysisRun.started_at.desc()).limit(limit)
+    ).all()
+    run_ids = [run.id for run in runs]
+    latest: dict[uuid.UUID, Insight] = {}
+    if run_ids:
+        for insight in db.scalars(
+            select(Insight).where(Insight.run_id.in_(run_ids)).order_by(Insight.created_at.asc())
+        ).all():
+            latest[insight.run_id] = insight  # created_at tăng dần → bản cuối thắng
+    questions = agent_history.run_questions(db, run_ids)
+    items = []
+    for run in runs:
+        insight = latest.get(run.id)
+        run_status = run.status.value if hasattr(run.status, "value") else str(run.status)
+        items.append(AgentRunSummaryOut(
+            run_id=run.id,
+            question=questions.get(run.id),
+            status=agent_history.effective_status(run_status, insight.status if insight else None),
+            started_at=run.started_at,
+            completed_at=run.completed_at,
+            title=insight.title if insight else None,
+            insight_status=insight.status if insight else None,
+        ))
+    return AgentRunListOut(items=items)
+
+
+@router.get("/agent/runs/{run_id}/timeline")
+def get_agent_run_timeline(
+    run_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AgentRunTimelineOut:
+    """Dựng lại luồng chat sau F5: câu hỏi + từng lượt Gate #2 theo thời gian."""
+    run = _load_run(db, run_id, current_user)
+    rows = db.execute(
+        select(InsightReview, Insight)
+        .join(Insight, InsightReview.insight_id == Insight.id)
+        .where(Insight.run_id == run.id)
+        .order_by(InsightReview.created_at.asc())
+    ).all()
+    return AgentRunTimelineOut(
+        run_id=run.id,
+        question=agent_history.run_questions(db, [run.id]).get(run.id),
+        reviews=[AgentReviewTurnOut(**agent_history.review_turn(review, insight)) for review, insight in rows],
+    )
+
+
 @router.get("/agent/runs/{run_id}")
 def get_agent_run(
     run_id: uuid.UUID,
@@ -143,6 +215,34 @@ def get_agent_run(
         completed_at=run.completed_at,
         pending_approval=payload,
         progress=_run_progress(db, run),
+    )
+
+
+@router.get("/agent/runs/{run_id}/graph")
+def get_agent_run_graph(
+    run_id: uuid.UUID,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> AgentGraphOut:
+    """Đường đi realtime của graph UNDERSTAND (plan 45) — metadata-only."""
+    from app.services import agent_graph_trace as gt
+
+    run = _load_run(db, run_id, current_user)
+    nodes, edges = gt.graph_shape()
+    steps = gt.run_steps(run_id)
+    run_status = run.status.value if hasattr(run.status, "value") else str(run.status)
+    if run_status != "running":  # run đã xong/hỏng: không còn node nào "đang chạy"
+        for step in steps:
+            if step["status"] == "running":
+                step["status"] = "done"
+    current = next((s["node"] for s in reversed(steps) if s["status"] in ("running", "waiting")), None)
+    return AgentGraphOut(
+        run_id=run.id,
+        run_status=run_status,
+        nodes=nodes,
+        edges=[GraphEdgeOut(**e) for e in edges],
+        steps=[GraphStepOut(**s) for s in steps],
+        current_node=current,
     )
 
 

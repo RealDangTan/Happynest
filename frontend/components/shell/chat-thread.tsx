@@ -47,7 +47,7 @@ import { shortDate } from "@/lib/graph";
 import { BrandMark } from "@/components/brand-mark";
 
 /** Signature motif: a woven nest holding the investigation until it hatches. */
-function NestMark() {
+export function NestMark() {
   return (
     <svg viewBox="0 0 96 76" fill="none" className="w-16" aria-hidden>
       <path

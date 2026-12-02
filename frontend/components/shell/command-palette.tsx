@@ -11,7 +11,6 @@ import {
   Upload,
 } from "lucide-react";
 import { Dialog, DialogContent, DialogTitle } from "@/components/ui/dialog";
-import { useChat } from "./chat-provider";
 import { apiFetch } from "@/lib/api";
 import { STAGES, UTILITY_SCREENS } from "@/lib/navigation";
 import { useT } from "@/lib/i18n";
@@ -61,7 +60,6 @@ export function CommandPalette({
   productId: string | null;
 }) {
   const router = useRouter();
-  const { openChat } = useChat();
   const t = useT();
   const [query, setQuery] = useState("");
   const [index, setIndex] = useState(0);
@@ -130,8 +128,7 @@ export function CommandPalette({
       label: t.palette.startInvestigation,
       icon: MessageSquarePlus,
       run: () => {
-        onOpenChange(false);
-        openChat(null);
+        go("/data-graph?ask=1");
       },
     });
 
