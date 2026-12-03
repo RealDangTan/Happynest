@@ -1,7 +1,7 @@
 "use client"
 import { Suspense, useMemo, useState } from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { ChevronRight } from "lucide-react"
 import {
   Empty,
@@ -35,6 +35,7 @@ import { useT } from "@/lib/i18n"
 import { useInsights } from "@/hooks/use-insights"
 import { useActions } from "@/hooks/use-actions"
 import { ActionDecisionSupport } from "@/components/actions/action-decision-support"
+import { SourceConclusionBar } from "@/components/actions/source-conclusion-bar"
 import { DEPARTMENTS, departmentLabel, toDepartment } from "@/lib/departments"
 import {
   countByStatus,
@@ -164,6 +165,7 @@ function GroupedActions({
 
 function Stakeholders({ initialReportId }: { initialReportId: string | null }) {
   const t = useT()
+  const router = useRouter()
   const insights = useInsights()
   const [reportId, setReportId] = useState<string | null>(initialReportId)
   const [statusFilter, setStatusFilter] =
@@ -178,6 +180,15 @@ function Stakeholders({ initialReportId }: { initialReportId: string | null }) {
 
   // Derived selection: falls back to the first eligible report.
   const effectiveReportId = reportId ?? eligibleReports[0]?.id ?? null
+  const selectedReport =
+    eligibleReports.find((r) => r.id === effectiveReportId) ?? null
+  // Giữ kết luận trên URL như Ma trận ưu tiên; bỏ hành động đang mở của
+  // kết luận cũ.
+  const selectReport = (id: string) => {
+    setReportId(id)
+    setSelectedId(null)
+    router.replace(`/stakeholders?report=${id}`, { scroll: false })
+  }
 
   const actions = useActions(effectiveReportId)
   const allItems = useMemo(() => actions.data?.items ?? [], [actions.data])
@@ -236,49 +247,52 @@ function Stakeholders({ initialReportId }: { initialReportId: string | null }) {
         description="Hành động đã nhận, nhóm theo phòng ban — ai cần làm gì, ưu tiên ra sao, vì sao."
       />
 
-      <Card size="sm">
-        <CardContent className="flex-row flex-wrap items-center gap-2">
-          <Select value={effectiveReportId ?? ""} onValueChange={setReportId}>
-            <SelectTrigger className="w-full sm:w-80" aria-label="Kết luận nguồn">
-              <SelectValue placeholder="Chọn kết luận" />
-            </SelectTrigger>
-            <SelectContent>
-              {eligibleReports.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  Kết luận: {r.title}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <Select
-            value={statusFilter}
-            onValueChange={(value) =>
-              setStatusFilter(value as StakeholderStatusFilter)
-            }
-          >
-            <SelectTrigger className="w-60" aria-label="Lọc theo trạng thái">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value="all">
-                Trạng thái: tất cả ({allItems.length})
-              </SelectItem>
-              <SelectItem value="accepted">
-                Trạng thái: đã nhận ({statusCounts.accepted ?? 0})
-              </SelectItem>
-              <SelectItem value="proposed">
-                Trạng thái: đề xuất ({statusCounts.proposed ?? 0})
-              </SelectItem>
-              <SelectItem value="edited">
-                Trạng thái: đã chỉnh ({statusCounts.edited ?? 0})
-              </SelectItem>
-              <SelectItem value="rejected">
-                Trạng thái: đã từ chối ({statusCounts.rejected ?? 0})
-              </SelectItem>
-            </SelectContent>
-          </Select>
-        </CardContent>
-      </Card>
+      {eligibleReports.length > 0 ? (
+        <SourceConclusionBar
+          reports={eligibleReports}
+          selected={selectedReport}
+          onSelect={selectReport}
+          summary={
+            actions.data
+              ? t.conclusionBar.summary(
+                  allItems.length,
+                  (statusCounts.proposed ?? 0) + (statusCounts.edited ?? 0)
+                )
+              : null
+          }
+        />
+      ) : null}
+
+      {/* Kết luận đã lên thanh riêng phía trên; ở đây chỉ còn bộ lọc trạng thái. */}
+      <div className="flex flex-wrap items-center gap-2">
+        <Select
+          value={statusFilter}
+          onValueChange={(value) =>
+            setStatusFilter(value as StakeholderStatusFilter)
+          }
+        >
+          <SelectTrigger className="w-60" aria-label="Lọc theo trạng thái">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="all">
+              Trạng thái: tất cả ({allItems.length})
+            </SelectItem>
+            <SelectItem value="accepted">
+              Trạng thái: đã nhận ({statusCounts.accepted ?? 0})
+            </SelectItem>
+            <SelectItem value="proposed">
+              Trạng thái: đề xuất ({statusCounts.proposed ?? 0})
+            </SelectItem>
+            <SelectItem value="edited">
+              Trạng thái: đã chỉnh ({statusCounts.edited ?? 0})
+            </SelectItem>
+            <SelectItem value="rejected">
+              Trạng thái: đã từ chối ({statusCounts.rejected ?? 0})
+            </SelectItem>
+          </SelectContent>
+        </Select>
+      </div>
 
       <div className="grid min-w-0 gap-6 xl:grid-cols-[11rem_minmax(0,1fr)_minmax(16rem,22rem)]">
         {/* By department */}

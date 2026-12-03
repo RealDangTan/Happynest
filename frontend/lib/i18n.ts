@@ -471,6 +471,19 @@ const vi = {
     sourceReport: "Xem kết luận gốc",
     byDepartment: "Bàn giao theo nhóm",
   },
+  conclusionBar: {
+    label: "Hành động từ kết luận",
+    none: "Chưa chọn kết luận",
+    switch: "Đổi kết luận",
+    switchTitle: "Chọn kết luận để xem hành động của nó",
+    search: "Tìm kết luận…",
+    groupApproved: "Đã duyệt — tạo được hành động",
+    groupOther: "Chưa duyệt",
+    noMatch: "Không có kết luận nào khớp.",
+    openReport: "Xem báo cáo gốc",
+    summary: (total: number, undecided: number) =>
+      `${total} hành động${undecided > 0 ? ` · ${undecided} chờ quyết định` : ""}`,
+  },
   journey: {
     checking: "Đang kiểm tra tiến độ…",
     progressLabel: "Bước tiếp theo",
@@ -1198,6 +1211,19 @@ const en: Dictionary = {
     decideBody: "Accept what is worth doing, re-score if needed, or reject. Accepted work gets handed off.",
     sourceReport: "View source finding",
     byDepartment: "Hand off by team",
+  },
+  conclusionBar: {
+    label: "Actions from finding",
+    none: "No finding selected",
+    switch: "Switch finding",
+    switchTitle: "Pick a finding to see its actions",
+    search: "Search findings…",
+    groupApproved: "Approved — can create actions",
+    groupOther: "Not approved",
+    noMatch: "No finding matches.",
+    openReport: "Open source report",
+    summary: (total: number, undecided: number) =>
+      `${total} actions${undecided > 0 ? ` · ${undecided} awaiting decision` : ""}`,
   },
   journey: {
     checking: "Checking progress…",

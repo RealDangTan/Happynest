@@ -1,7 +1,7 @@
 "use client"
 import { Suspense, useMemo, useState } from "react"
 import Link from "next/link"
-import { useSearchParams } from "next/navigation"
+import { useRouter, useSearchParams } from "next/navigation"
 import { LayoutGrid, Plus, Rows3 } from "lucide-react"
 import { toast } from "sonner"
 import {
@@ -59,6 +59,7 @@ import { Spinner } from "@/components/ui/spinner"
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert"
 import { AiBadge } from "@/components/ai/ai-badge"
 import { ActionDecisionSupport } from "@/components/actions/action-decision-support"
+import { SourceConclusionBar } from "@/components/actions/source-conclusion-bar"
 import { PageHeader } from "@/components/page-header"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
@@ -727,10 +728,17 @@ const QUADRANT_LAYOUT = [
 function Matrix({ initialReportId }: { initialReportId: string | null }) {
   const lang = useAppLang()
   const t = useT()
+  const router = useRouter()
   const insights = useInsights()
   const generate = useGenerateActions()
   const [generateError, setGenerateError] = useState(false)
   const [reportId, setReportId] = useState<string | null>(initialReportId)
+  // Giữ kết luận đang xem trên URL: refresh/back/chia sẻ link vẫn đúng kết luận.
+  const selectReport = (id: string) => {
+    setReportId(id)
+    setOpenActionId(null)
+    router.replace(`/matrix?report=${id}`, { scroll: false })
+  }
   const [department, setDepartment] = useState("all")
   const [statusFilter, setStatusFilter] = useState("active")
   const [view, setView] = useState("matrix")
@@ -847,49 +855,50 @@ function Matrix({ initialReportId }: { initialReportId: string | null }) {
         }
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Select value={effectiveReportId ?? ""} onValueChange={setReportId}>
-          <SelectTrigger className="w-full sm:w-80" aria-label="Kết luận nguồn">
-            <SelectValue placeholder="Chọn kết luận" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              {eligibleReports.map((r) => (
-                <SelectItem key={r.id} value={r.id}>
-                  Kết luận: {r.title}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <Select value={department} onValueChange={setDepartment}>
-          <SelectTrigger className="w-full sm:w-52" aria-label="Lọc theo phòng ban">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="all">Phòng ban: tất cả</SelectItem>
-              {BUSINESS_FUNCTIONS.map((f) => (
-                <SelectItem key={f.value} value={f.label.toLowerCase()}>
-                  Phòng ban: {f.label}
-                </SelectItem>
-              ))}
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        <Select value={statusFilter} onValueChange={setStatusFilter}>
-          <SelectTrigger className="w-full sm:w-52" aria-label="Lọc theo trạng thái">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectGroup>
-              <SelectItem value="active">Trạng thái: đang mở</SelectItem>
-              <SelectItem value="accepted">Trạng thái: đã nhận</SelectItem>
-              <SelectItem value="rejected">Trạng thái: đã từ chối</SelectItem>
-            </SelectGroup>
-          </SelectContent>
-        </Select>
-        {showBoard ? (
+      {eligibleReports.length > 0 ? (
+        <SourceConclusionBar
+          reports={eligibleReports}
+          selected={selectedReport}
+          onSelect={selectReport}
+          summary={
+            reportApproved && actions.data
+              ? t.conclusionBar.summary(allItems.length, undecided.length)
+              : null
+          }
+        />
+      ) : null}
+
+      {/* Chỉ còn bộ lọc THẬT (phòng ban, trạng thái) + kiểu xem — và chỉ khi
+          đã có hành động để lọc. */}
+      {showBoard ? (
+        <div className="flex flex-wrap items-center gap-2">
+          <Select value={department} onValueChange={setDepartment}>
+            <SelectTrigger className="w-full sm:w-52" aria-label="Lọc theo phòng ban">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="all">Phòng ban: tất cả</SelectItem>
+                {BUSINESS_FUNCTIONS.map((f) => (
+                  <SelectItem key={f.value} value={f.label.toLowerCase()}>
+                    Phòng ban: {f.label}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            </SelectContent>
+          </Select>
+          <Select value={statusFilter} onValueChange={setStatusFilter}>
+            <SelectTrigger className="w-full sm:w-52" aria-label="Lọc theo trạng thái">
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectGroup>
+                <SelectItem value="active">Trạng thái: đang mở</SelectItem>
+                <SelectItem value="accepted">Trạng thái: đã nhận</SelectItem>
+                <SelectItem value="rejected">Trạng thái: đã từ chối</SelectItem>
+              </SelectGroup>
+            </SelectContent>
+          </Select>
           <ToggleGroup
             type="single"
             variant="outline"
@@ -909,8 +918,8 @@ function Matrix({ initialReportId }: { initialReportId: string | null }) {
               {lang === "vi" ? "Bảng" : "Table"}
             </ToggleGroupItem>
           </ToggleGroup>
-        ) : null}
-      </div>
+        </div>
+      ) : null}
 
       {insights.isPending ? (
         <Spinner />
@@ -1148,12 +1157,8 @@ function Matrix({ initialReportId }: { initialReportId: string | null }) {
                   ? "Điểm ưu tiên còn tính cả độ khẩn cấp và độ tin cậy."
                   : "Priority also accounts for urgency and confidence."}
               </span>
+              {/* "Xem báo cáo gốc" đã nằm trên thanh kết luận ở đầu trang. */}
               <div className="flex gap-2">
-                <Button variant="outline" size="sm" asChild>
-                  <Link href={`/reports?report=${effectiveReportId}`}>
-                    {t.matrixPage.sourceReport}
-                  </Link>
-                </Button>
                 <Button variant="outline" size="sm" asChild>
                   <Link href={`/stakeholders?report=${effectiveReportId}`}>
                     {t.matrixPage.byDepartment}
