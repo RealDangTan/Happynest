@@ -54,7 +54,22 @@ Rủi ro đo lường: n = 1 mỗi ô, 1 câu hỏi, 1 sản phẩm. Việc 1 ch
 - [x] 5. `act_agent.py`: dùng `patterns` làm tiêu chí nghiệm thu (`act-v3`).
 - [x] 6. FE: `lib/insight-patterns.ts` (đọc `affected_context`), `components/ai/insight-patterns.tsx`, gắn vào `investigation-turn.tsx` + `investigation-card.tsx`, i18n `explore.turn.patterns`.
 - [x] 7. pytest: mở rộng `tests/test_understand_planner_stops.py` (read_verbatims, dissatisfaction, stop guard, investigate_more, trần iteration), test guard trích dẫn/confidence/CJK, test map `affected_context`; vitest thẻ pattern + parser.
-- [ ] 8. Thử thật trên dev: hỏi lại đúng câu cũ, đọc trace Langfuse + checkpoint, so với run `cffcc5e7`.
+- [x] 8. Thử thật trên dev: hỏi lại đúng câu cũ, đọc trace Langfuse + checkpoint, so với run `cffcc5e7`.
+
+## Kết quả đo (2026-12-03)
+
+Harness, golden-case, 3 câu hỏi × 2 model: 6/6 lượt parse được, **106/106 trích dẫn khớp nguyên văn**, 0 bị bỏ hay gán lại; deepseek-v4.1-flash 0,003–0,004 USD/lần (20–40 s), glm-5.3 0,005–0,015 USD/lần (17–35 s). Hai model đều sắc; giữ deepseek làm mặc định.
+
+Run thật `47f239e1` (cùng câu hỏi với `cffcc5e7`, rồi 1 vòng "Ví dụ ra đi, cụ thể người dùng gặp chuyện gì"):
+
+| | `cffcc5e7` (trước) | `47f239e1` (sau) |
+|---|---|---|
+| Đọc phản hồi gốc | 0 | 62 (50 negative + 12 mixed) → 66 ở vòng 2 |
+| Kết luận vòng 1 | "Chất lượng AI kém, đặc biệt độ chính xác"; "41 phản hồi nhắc ai_output_quality" (lẫn lời khen) | 6 cơ chế xếp theo mức đau, 19 trích dẫn; #1 "bot tự tin trả lời sai câu có hậu quả tiền/pháp lý mà người dùng không có cách biết là sai"; chỉ ra bảng nhãn chỉ phủ 19,5% và đang kể chuyện khác |
+| Vòng "ví dụ ra" | Không đọc thêm phản hồi nào | `semantic_search` theo câu hỏi + yêu cầu → 40 trích dẫn |
+| LLM call | 10 (qwen3) | Vòng 1: 4 evaluate + 1 synthesize; cả 2 vòng: 9 |
+
+Còn yếu: ở vòng "ví dụ ra", model dồn nhiều ví dụ vào pattern #1 (14 trích dẫn, gộp đọc file + dịch + hỏi nhiều ý) — kém tách bạch hơn vòng 1. Hướng sửa (chưa làm): dặn rõ "người duyệt đòi ví dụ → thêm trích dẫn vào từng cơ chế, không gộp cơ chế".
 
 ## Ghi chú thực thi (2026-12-03)
 
