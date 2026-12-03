@@ -38,7 +38,8 @@ pytestmark = pytest.mark.integration
 def test_csv_three_gates_real_persistence_and_scoped_impact(tmp_path, monkeypatch):
     from app.jobs import analysis_runner
     from understand_agent import nodes
-    from understand_agent.nodes import PlannerOut, EvaluateOut, InsightDraft
+    from understand_agent.nodes import PlannerOut, EvaluateOut, SharpInsight
+    from app.analytics import tools as analytics_tools
 
     def forbidden(*args, **kwargs):
         raise AssertionError("Unexpected live provider call")
@@ -73,6 +74,7 @@ def test_csv_three_gates_real_persistence_and_scoped_impact(tmp_path, monkeypatc
         lambda text, labels, **kwargs: dict(enrichment),
     )
     monkeypatch.setattr(analysis_runner, "embed_one", lambda text: [1.] + [0.] * 1535)
+    monkeypatch.setattr(analytics_tools, "embed_one", lambda text: [1.] + [0.] * 1535)
     calls = {"planner": 0}
     def agent_llm(system, user, schema, **kwargs):
         assert "test@example.com" not in user
@@ -83,9 +85,8 @@ def test_csv_three_gates_real_persistence_and_scoped_impact(tmp_path, monkeypatc
             return PlannerOut(action="synthesize", objective="Summarize measured evidence")
         if schema is EvaluateOut:
             return EvaluateOut(sufficient_evidence=True)
-        if schema is InsightDraft:
-            evidence_ids = [e["evidence_id"] for e in json.loads(user)["evidence"]]
-            return InsightDraft(title="Synthetic latency", finding="Two reports mention latency", finding_confidence=.9, affected_context={}, impact=["slow workflow"], limitations=["Synthetic sample"], evidence_ids=evidence_ids)
+        if schema is SharpInsight:
+            return SharpInsight(headline="Synthetic latency", answer="Two reports mention latency", confidence=.9, limitations=["Synthetic sample"])
         raise AssertionError(schema)
     monkeypatch.setattr(nodes, "chat_structured", agent_llm)
     from tests.act_fixtures import support_draft

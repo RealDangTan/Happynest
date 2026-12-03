@@ -23,6 +23,7 @@ import type { AgentDecision, InsightsListResponse, PendingApproval } from "@/lib
 import { cn } from "@/lib/utils";
 import { AiTrace } from "./ai-trace";
 import { ConfidenceMeter } from "./confidence-meter";
+import { InsightPatterns } from "./insight-patterns";
 import { InvestigationActions } from "./investigation-actions";
 
 const STATUS: Record<string, string> = {
@@ -204,6 +205,7 @@ export function InvestigationCard({runId, question, onRetry}: {
           <h3 className="font-heading text-xl leading-snug">{draft?.title ?? report?.title}</h3>
           {findingConfidence != null ? <ConfidenceMeter value={findingConfidence} /> : null}
           <p className="whitespace-pre-wrap text-sm leading-relaxed">{humanizeAgentText(draft?.finding ?? report?.finding ?? "")}</p>
+          <InsightPatterns context={draft?.affected_context ?? report?.affected_context} />
           {evidence.length ? <div className="flex flex-wrap items-center gap-1.5" aria-label="Kết luận dựa trên">
             <span className="text-xs text-muted-foreground">Dựa trên</span>
             {evidence.slice(0, 6).map(({ item }, i) => (

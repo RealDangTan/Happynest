@@ -24,9 +24,19 @@ MODEL_USE_CASES: tuple[str, ...] = (
     "topic_recommend",      # GPT-role: đề xuất topic từ pool uncategorized
     "cluster_name",         # đặt tên cluster
     "insight",              # generate insight (dự phòng — caller hiện qua understand)
-    "understand",           # UNDERSTAND graph (plan/evaluate/synthesize)
+    "understand",           # UNDERSTAND graph (plan/evaluate)
+    "understand_synthesize",  # UNDERSTAND viết câu trả lời (plan 47) — rỗng → understand
     "act",                  # ACT agent
 )
+
+#: Use case con rơi về use case cha khi knob riêng rỗng (plan 47): bước viết câu
+#: trả lời dùng model mạnh hơn nhưng vẫn theo MODEL_UNDERSTAND nếu owner xóa knob.
+_MODEL_USE_CASE_PARENT: dict[str, str] = {"understand_synthesize": "understand"}
+
+#: Giá trị REASONING_<USE_CASE> → `extra_body.reasoning` của OpenRouter. Model rẻ
+#: đời mới (deepseek-v4.1-flash, glm-5.3) bật reasoning mặc định và có thể đốt hết
+#: max_tokens trước khi ra JSON (thí nghiệm plan 47).
+_REASONING_LEVELS = frozenset({"minimal", "low", "medium", "high"})
 
 
 class Settings(BaseSettings):
@@ -68,7 +78,14 @@ class Settings(BaseSettings):
     MODEL_CLUSTER_NAME: str = ""
     MODEL_INSIGHT: str = ""
     MODEL_UNDERSTAND: str = ""
+    #: Plan 47: bước tổng hợp cần đọc 60–80 phản hồi gốc và gọi tên cơ chế hỏng —
+    #: qwen3-30b viết chung chung; deepseek-v4.1-flash ~0,003 USD/lần, trích dẫn
+    #: khớp 18/18. "z-ai/glm-5.3" sắc hơn (~0,02 USD) — đổi bằng env.
+    MODEL_UNDERSTAND_SYNTHESIZE: str = "deepseek/deepseek-v4.1-flash"
     MODEL_ACT: str = ""
+    #: off | minimal | low | medium | high; rỗng = không gửi (để provider mặc định).
+    REASONING_UNDERSTAND_SYNTHESIZE: str = "off"
+    UNDERSTAND_SYNTHESIZE_TEMPERATURE: float = Field(default=0.7, ge=0.0, le=1.5)
 
     # --- Enrich engine (plan 32/34): "jev" CHỈ bật sau khi Spike S7 PASS ---
     ENRICH_ENGINE: Literal["llm", "jev"] = "llm"
@@ -168,7 +185,21 @@ class Settings(BaseSettings):
         `LLM_MODEL`. Use case lạ (không có knob) → `LLM_MODEL` luôn."""
         field = f"MODEL_{use_case.upper()}"
         value = getattr(self, field, "") if hasattr(self, field) else ""
-        return value or self.LLM_MODEL
+        if value:
+            return value
+        parent = _MODEL_USE_CASE_PARENT.get(use_case)
+        return self.llm_model_for(parent) if parent else self.LLM_MODEL
+
+    def llm_reasoning_for(self, use_case: str | None) -> dict | None:
+        """`REASONING_<USE_CASE>` → body `reasoning` cho OpenRouter; None = không gửi."""
+        if not use_case:
+            return None
+        raw = str(getattr(self, f"REASONING_{use_case.upper()}", "") or "").strip().lower()
+        if raw in {"off", "none", "false", "0"}:
+            return {"enabled": False}
+        if raw in _REASONING_LEVELS:
+            return {"effort": raw}
+        return None
 
     @property
     def model_routing_map(self) -> dict[str, str]:

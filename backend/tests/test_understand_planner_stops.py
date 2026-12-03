@@ -67,6 +67,10 @@ def stub_settings(monkeypatch):
 
 
 _EV = [{"evidence_id": "e0", "tool": "aggregate_feedback", "statement": "counts"}]
+#: Plan 47: đã đọc phản hồi gốc — test về hành vi planner LLM phải đi qua được
+#: rule:read_verbatims (đọc mẫu + tìm ngữ nghĩa là bước cứng trước LLM).
+_READS = [{"tool": "representative_feedback", "ok": True, "sig": "{}"},
+          {"tool": "semantic_search", "ok": True, "sig": "{}"}]
 
 
 def _state(**over):
@@ -114,7 +118,8 @@ def test_two_consecutive_sufficient_stops_without_plan_call(monkeypatch, plan_sp
 def test_one_sufficient_still_asks_planner(monkeypatch, plan_spy):
     """1 lần đủ bằng chứng → planner vẫn được 1 nhịp drill-down nữa."""
     monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=0))
-    out = planner(_state(evidence=_EV, evaluations=[{"sufficient_evidence": True, "new_questions": ["vì sao?"]}]))
+    out = planner(_state(evidence=_EV, tool_history=_READS,
+                         evaluations=[{"sufficient_evidence": True, "new_questions": ["vì sao?"]}]))
     assert plan_spy["n"] == 1
     assert out["next_action"]["action"] == "tool"
 
@@ -124,6 +129,7 @@ def test_insufficient_breaks_consecutive_count(monkeypatch, plan_spy):
     out = planner(
         _state(
             evidence=_EV,
+            tool_history=_READS,
             evaluations=[
                 {"sufficient_evidence": True},
                 {"sufficient_evidence": False},
@@ -141,7 +147,7 @@ def test_repeat_same_tool_params_forces_synthesize(monkeypatch, plan_spy):
     out = planner(
         _state(
             evidence=_EV,
-            tool_history=[
+            tool_history=_READS + [
                 {
                     "tool": "aggregate_feedback",
                     "ok": True,
@@ -198,6 +204,15 @@ def test_first_step_prefers_topic_when_taxonomy_exists(monkeypatch, plan_spy):
         "taxonomy": [{"slug": "ai_output_quality", "name": "AI Output Quality", "name_vi": None}],
     }))
     assert plan_spy["n"] == 0
+    # câu hỏi "complaint" → đếm trên phản hồi tiêu cực (plan 47)
+    assert out["next_action"]["params"] == {"group_by": "topic", "filters": {"sentiment": "negative"}}
+
+
+def test_first_step_neutral_question_counts_everything(monkeypatch, plan_spy):
+    monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=0))
+    out = planner(_state(question="Người dùng nói gì về tính năng xuất file?", product_context={
+        "taxonomy": [{"slug": "export", "name": "Export", "name_vi": None}],
+    }))
     assert out["next_action"]["params"] == {"group_by": "topic"}
 
 
@@ -225,7 +240,8 @@ def test_with_evidence_llm_synthesize_is_allowed(monkeypatch):
                     "tool": "aggregate_feedback",
                     "statement": "counts",
                 }
-            ]
+            ],
+            tool_history=_READS,
         )
     )
     assert out["next_action"]["action"] == "synthesize"
@@ -248,7 +264,8 @@ def test_invalid_tool_with_evidence_wraps_up(monkeypatch):
                     "tool": "aggregate_feedback",
                     "statement": "counts",
                 }
-            ]
+            ],
+            tool_history=_READS,
         )
     )
     assert out["next_action"]["action"] == "synthesize"
@@ -264,7 +281,7 @@ def test_action_sig_canonical():
 
 def test_non_adjacent_repeat_stops_cycle(monkeypatch, plan_spy):
     monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=2))
-    out = planner(_state(evidence=_EV, tool_history=[
+    out = planner(_state(evidence=_EV, tool_history=_READS + [
         {"sig": nodes_mod._action_sig(_REPEAT_ACTION)},
         {"sig": nodes_mod._action_sig({"tool": "get_schema", "params": {}})},
     ]))
@@ -276,6 +293,7 @@ def test_answered_question_stops_without_extra_planning(monkeypatch, plan_spy):
     out = planner(_state(
         evidence=[{"evidence_id": "e", "tool": "aggregate_feedback", "statement": "counts"}],
         evaluations=[{"sufficient_evidence": True, "contradictions": [], "new_questions": []}],
+        tool_history=_READS,
     ))
     assert out["next_action"]["action"] == "synthesize"
     assert plan_spy["n"] == 0
@@ -294,6 +312,7 @@ def test_followup_does_not_reuse_previous_sufficient_verdict(monkeypatch, plan_s
         review_round_start=1,
         evidence=[{"evidence_id": "e", "tool": "get_schema", "statement": "schema"}],
         evaluations=[{"sufficient_evidence": True}],
+        tool_history=_READS,
     ))
     assert out["next_action"]["action"] == "tool"
     assert plan_spy["n"] == 1
@@ -368,7 +387,7 @@ def test_temporal_llm_synthesize_reuses_last_filters(monkeypatch):
     out = planner(_state(
         question="why did accuracy complaints rise?",
         evidence=[{"evidence_id": "e1", "tool": "segment_feedback", "statement": "seg"}],
-        tool_history=[{"tool": "segment_feedback", "ok": True, "sig": nodes_mod._action_sig(prior)}],
+        tool_history=_READS + [{"tool": "segment_feedback", "ok": True, "sig": nodes_mod._action_sig(prior)}],
     ))
     assert out["next_action"]["tool"] == "compare_periods"
     assert out["next_action"]["params"]["filters"] == {"ai_issue": "inaccuracy"}
@@ -385,3 +404,110 @@ def test_temporal_rule_respects_budget(monkeypatch, plan_spy):
     monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=9))
     out = planner(_state(question="why did complaints rise?", evidence=_EV))
     assert out["next_action"]["action"] == "synthesize"
+
+
+# ------------------------------------------------ plan 47: đọc phản hồi gốc
+
+_VERBATIM_EV = {"evidence_id": "v1", "tool": "representative_feedback", "statement": "samples",
+                "payload": {"samples": [{"feedback_id": "f1", "source": "app", "text": "bot trả lời sai giá"}]},
+                "ok": True}
+
+
+def _hist(tool, params):
+    return {"tool": tool, "ok": True, "sig": nodes_mod._action_sig({"tool": tool, "params": params})}
+
+
+@pytest.mark.parametrize("question, hit", [
+    ("Điều gì khiến người dùng không hài lòng nhất?", True),
+    ("Khách phàn nàn gì về thanh toán?", True),
+    ("What frustrates users most?", True),
+    ("Lỗi nào hay gặp nhất?", True),
+    ("Chênh lệch giữa iOS và Android thế nào?", False),
+    ("Người dùng thích tính năng nào nhất?", False),
+])
+def test_dissatisfaction_detector(question, hit):
+    assert nodes_mod._is_dissatisfaction({"question": question}) is hit
+
+
+def test_reads_verbatims_right_after_counting(monkeypatch, plan_spy):
+    """Trace cffcc5e7: 3 lượt hỏi, 0 lần đọc phản hồi gốc. Sau bảng đếm, bước kế là
+    đọc 30 mẫu tiêu cực — không hỏi LLM planner."""
+    monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=1))
+    out = planner(_state(question="Điều gì khiến người dùng không hài lòng nhất?", evidence=_EV,
+                         tool_history=[_hist("aggregate_feedback", {"group_by": "topic"})]))
+    assert out["next_action"]["tool"] == "representative_feedback"
+    assert out["next_action"]["params"] == {"n": 30, "filters": {"sentiment": "negative"}}
+    assert plan_spy["n"] == 0
+
+
+def test_then_semantic_search_on_question_then_mixed(monkeypatch, plan_spy):
+    monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=2))
+    q = "Điều gì khiến người dùng không hài lòng nhất?"
+    hist = [_hist("aggregate_feedback", {"group_by": "topic"}),
+            _hist("representative_feedback", {"n": 30, "filters": {"sentiment": "negative"}})]
+    out = planner(_state(question=q, evidence=_EV + [_VERBATIM_EV], tool_history=hist))
+    assert out["next_action"]["tool"] == "semantic_search"
+    assert out["next_action"]["params"] == {"query": q, "k": 30, "filters": {"sentiment": "negative"}}
+
+    hist.append(_hist("semantic_search", out["next_action"]["params"]))
+    out = planner(_state(question=q, evidence=_EV + [_VERBATIM_EV], tool_history=hist))
+    assert out["next_action"]["params"] == {"n": 12, "filters": {"sentiment": "mixed"}}
+
+    hist.append(_hist("representative_feedback", out["next_action"]["params"]))
+    planner(_state(question=q, evidence=_EV + [_VERBATIM_EV], tool_history=hist))
+    assert plan_spy["n"] == 1  # đọc đủ rồi mới tới lượt LLM planner
+
+
+def test_neutral_question_skips_mixed_sample(monkeypatch, plan_spy):
+    monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=2))
+    out = planner(_state(question="Người dùng nói gì về xuất file?", evidence=_EV + [_VERBATIM_EV],
+                         tool_history=_READS))
+    assert plan_spy["n"] == 1
+    assert out["next_action"]["tool"] == "aggregate_feedback"  # LLM planner (spy) quyết
+
+
+def test_sufficient_verdict_cannot_stop_before_reading(monkeypatch, plan_spy):
+    """Evaluator nói 'đủ' sau đúng 1 bảng đếm → vẫn phải đọc phản hồi gốc."""
+    monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=2))
+    out = planner(_state(evidence=_EV, evaluations=[{"sufficient_evidence": True}] * 2))
+    assert out["next_action"]["tool"] == "representative_feedback"
+    assert plan_spy["n"] == 0
+
+
+def test_verbatim_rule_respects_budget(monkeypatch, plan_spy):
+    """Còn <2 call (evaluate + synthesize) thì không mở thêm bước đọc."""
+    monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=9))
+    out = planner(_state(evidence=_EV, evaluations=[{"sufficient_evidence": True}] * 2))
+    assert out["next_action"]["action"] == "synthesize"
+
+
+def test_investigate_more_round_searches_reviewer_request_first(monkeypatch, plan_spy):
+    """Trace cffcc5e7: "ví dụ ra" bị bỏ qua 2 vòng liền. Vòng điều tra thêm mở bằng
+    semantic_search theo câu hỏi + yêu cầu người duyệt, đúng 1 lần mỗi vòng."""
+    monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=6))
+    q = "Điều gì khiến người dùng không hài lòng nhất?"
+    hist = _READS + [_hist("semantic_search", {"query": q, "k": 30, "filters": {"sentiment": "negative"}}),
+                     _hist("representative_feedback", {"n": 12, "filters": {"sentiment": "mixed"}})]
+    state = _state(question=q, evidence=_EV + [_VERBATIM_EV], tool_history=hist,
+                   review_feedback="Ví dụ cụ thể về lỗi thanh toán", review_round_start=1,
+                   review_round_tool_start=len(hist), evaluations=[{"sufficient_evidence": True}])
+    out = planner(state)
+    assert out["next_action"]["tool"] == "semantic_search"
+    assert out["next_action"]["params"]["query"] == f"{q}\nVí dụ cụ thể về lỗi thanh toán"
+    assert plan_spy["n"] == 0
+
+    state["tool_history"] = hist + [_hist("semantic_search", out["next_action"]["params"])]
+    planner(state)
+    assert plan_spy["n"] == 1  # đã tìm theo yêu cầu → planner LLM được quyết tiếp
+
+
+def test_reviewer_followup_runs_even_at_iteration_cap(monkeypatch, plan_spy):
+    """Vòng 3 trở đi chạm MAX_ITERATIONS ngay — vẫn phải đọc theo yêu cầu người duyệt."""
+    monkeypatch.setattr(nodes_mod, "SessionLocal", lambda: _FakeDB(used=6))
+    state = _state(iteration=3, evidence=_EV + [_VERBATIM_EV], tool_history=_READS,
+                   review_feedback="cho ví dụ", review_round_tool_start=len(_READS))
+    assert planner(state)["next_action"]["tool"] == "semantic_search"
+    state["tool_history"] = _READS + [_hist("semantic_search", {"query": "x", "k": 30})]
+    assert planner(state)["next_action"]["action"] == "synthesize"
+    # Không có yêu cầu người duyệt → trần iteration giữ nguyên
+    assert planner(_state(iteration=3, evidence=_EV))["next_action"]["action"] == "synthesize"

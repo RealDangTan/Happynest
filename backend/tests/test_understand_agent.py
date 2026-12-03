@@ -56,8 +56,15 @@ def _fake_chat_structured(monkeypatch):
     Planner: call 1 → tool aggregate_feedback; call ≥2 → synthesize.
     (Đảm bảo investigation có ≥1 tool call thật + evidence thật.)
     """
+    from app.analytics import tools as tools_mod
+    from app.core.config import get_settings
     from understand_agent import nodes as nodes_mod
-    from understand_agent.nodes import EvaluateOut, InsightDraft, PlannerOut
+    from understand_agent.nodes import EvaluateOut, PlannerOut, SharpInsight
+
+    # Plan 47: planner luôn đọc phản hồi gốc (semantic_search embed câu hỏi) —
+    # vector tay để không gọi provider embedding thật.
+    dim = get_settings().EMBEDDING_DIM
+    monkeypatch.setattr(tools_mod, "embed_one", lambda text: [1.0] + [0.0] * (dim - 1))
 
     state = {"plan_calls": 0}
 
@@ -74,17 +81,23 @@ def _fake_chat_structured(monkeypatch):
             return PlannerOut(action="synthesize", objective="enough evidence")
         if schema is EvaluateOut:
             return EvaluateOut(sufficient_evidence=True)
-        if schema is InsightDraft:
-            return InsightDraft(
-                title="Test insight từ UNDERSTAND",
-                finding="Fake citation complaints concentrated in v2.17",
-                finding_confidence=0.9,
-                hypothesis_statement="A citation regression may exist",
-                hypothesis_confidence=0.6,
-                affected_context={"app_version": "2.17"},
-                impact=["trust_loss"],
+        if schema is SharpInsight:
+            import json
+
+            verbatims = json.loads(user)["verbatims"]
+            return SharpInsight(
+                headline="Test insight từ UNDERSTAND",
+                answer="Fake citation complaints concentrated in v2.17",
+                confidence=0.9,
+                patterns=[{
+                    "name": "Citation sai ở v2.17", "mechanism": "Trích nguồn trỏ sai tài liệu",
+                    "pain": "trust_loss", "sample_count": len(verbatims),
+                    # trích nguyên văn phản hồi thật + 1 trích dẫn bịa (guard phải bỏ)
+                    "quotes": [{"ref": v["ref"], "text": v["text"]} for v in verbatims[:2]]
+                    + [{"ref": "F99", "text": "EV-BIA không có thật"}],
+                    "repro": "Hỏi câu có nguồn trên v2.17", "done_when": "Nguồn trích đúng",
+                }],
                 limitations=["Feedback evidence cannot prove causality"],
-                evidence_ids=["EV-BIA-1", "EV-BIA-2"],  # bịa — whitelist phải thay
             )
         raise AssertionError(f"schema không ngờ: {schema}")
 
@@ -235,7 +248,9 @@ def test_full_understand_flow_approve(client, monkeypatch, u_product) -> None:
     item = listing["items"][0]
     assert item["status"] == "approved"
     assert item["evidence"] and item["evidence"][0]["statement"].startswith("aggregate_feedback")
-    assert item["hypothesis"]["statement"] == "A citation regression may exist"
+    # Plan 47: câu trả lời mang pattern + trích dẫn đã đối chiếu feedback gốc
+    patterns = item["affected_context"]["patterns"]
+    assert patterns and all(q["feedback_id"] and q["ref"] != "F99" for q in patterns[0]["quotes"])
 
     # decision lần 2 trên thread completed → 409
     dec2 = client.post(

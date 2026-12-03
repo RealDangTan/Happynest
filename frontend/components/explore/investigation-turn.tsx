@@ -13,6 +13,7 @@ import { Check, ChevronDown, CircleAlert, CircleCheck, PenLine, Search, X } from
 import { toast } from "sonner"
 import { BrandMark } from "@/components/brand-mark"
 import { ConfidenceMeter } from "@/components/ai/confidence-meter"
+import { InsightPatterns } from "@/components/ai/insight-patterns"
 import { FindingReview, RunningProgress } from "@/components/ai/investigation-card"
 import { InvestigationActions } from "@/components/ai/investigation-actions"
 import { Button } from "@/components/ui/button"
@@ -108,6 +109,7 @@ function DraftBody({
   confidence,
   hypothesis,
   limitations,
+  affectedContext,
   evidence,
   onCite,
 }: {
@@ -116,6 +118,8 @@ function DraftBody({
   confidence?: number | null
   hypothesis?: string | null
   limitations?: unknown[]
+  /** insights.affected_context — plan 47 có `patterns` (cơ chế + trích dẫn). */
+  affectedContext?: unknown
   evidence: Evidence
   onCite?: (index: number | null) => void
 }) {
@@ -126,6 +130,7 @@ function DraftBody({
       <h3 className="font-heading text-xl leading-snug">{title}</h3>
       {confidence != null ? <ConfidenceMeter value={confidence} /> : null}
       <p className="text-[0.9375rem] leading-relaxed whitespace-pre-wrap">{humanizeAgentText(finding)}</p>
+      <InsightPatterns context={affectedContext} />
       {evidence.length && onCite ? (
         <div className="flex flex-wrap items-center gap-1.5" aria-label={t.basedOn}>
           <span className="text-xs text-muted-foreground">{t.basedOn}</span>
@@ -322,6 +327,7 @@ export function InvestigationTurn({
                   confidence={turn.finding_confidence ?? report?.finding_confidence}
                   hypothesis={report?.hypothesis?.statement}
                   limitations={report?.limitations}
+                  affectedContext={report?.affected_context}
                   evidence={evidence}
                   onCite={cite}
                 />
@@ -348,6 +354,7 @@ export function InvestigationTurn({
             confidence={report.finding_confidence}
             hypothesis={report.hypothesis?.statement}
             limitations={report.limitations}
+            affectedContext={report.affected_context}
             evidence={evidence}
             onCite={cite}
           />
@@ -362,6 +369,7 @@ export function InvestigationTurn({
             confidence={draft.insight.finding_confidence}
             hypothesis={draft.insight.hypothesis_statement}
             limitations={draft.insight.limitations}
+            affectedContext={draft.insight.affected_context}
             evidence={dedupeEvidence(draft.evidence)}
             onCite={cite}
           />

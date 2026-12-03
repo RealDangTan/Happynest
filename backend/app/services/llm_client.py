@@ -57,7 +57,7 @@ _CALL_TYPE_USE_CASE: dict[str, str] = {
     "generate_insight": "insight",
     "plan": "understand",
     "evaluate": "understand",
-    "synthesize": "understand",
+    "synthesize": "understand_synthesize",  # plan 47 — rỗng thì rơi về understand
     # route/critic: call_type PG còn sống nhưng graph đã strip (2026-08-28) —
     # map luôn để mọi LlmCallType đều có entry (guard test routing).
     "route": "understand",
@@ -75,6 +75,11 @@ def _resolve_model(call_type: LlmCallType, override: str | None) -> str:
     settings = get_settings()
     use_case = _CALL_TYPE_USE_CASE.get(call_type.value)
     return settings.llm_model_for(use_case) if use_case else settings.LLM_MODEL
+
+
+def _resolve_reasoning(call_type: LlmCallType) -> dict | None:
+    """Body `reasoning` (OpenRouter) theo use case của call — None = không gửi."""
+    return get_settings().llm_reasoning_for(_CALL_TYPE_USE_CASE.get(call_type.value))
 
 
 def _get_client() -> Any:
@@ -137,7 +142,9 @@ def _extract_json(text: str) -> str:
 #: Trần max_tokens theo call_type của agent UNDERSTAND (2026-11-05). Output thật:
 #: plan ~70–150, evaluate ~130–450, synthesize ~140–310 token; trần chung
 #: LLM_MAX_TOKENS=8192 để model sinh lặp chạy 653 s tới 8192 token rồi ra JSON hỏng.
-_MAX_TOKENS_BY_CALL_TYPE: dict[str, int] = {"plan": 1024, "evaluate": 1536, "synthesize": 2048}
+#: Plan 47: synthesize v4 trả 3–6 pattern kèm trích dẫn nguyên văn — thí nghiệm đo
+#: 3,9k–6,1k completion token (deepseek-v4.1-flash 5,4k) → 8000; 2048 cũ cắt cụt JSON.
+_MAX_TOKENS_BY_CALL_TYPE: dict[str, int] = {"plan": 1024, "evaluate": 1536, "synthesize": 8000}
 
 
 def _api_call(
@@ -145,19 +152,25 @@ def _api_call(
     response_format: dict | None,
     model: str | None = None,
     max_tokens: int | None = None,
+    *,
+    temperature: float | None = None,
+    reasoning: dict | None = None,
 ) -> tuple[str, dict[str, int] | None]:
     """Một call API thô. Trả (content, usage-dict); raise khi provider lỗi.
 
     `model`: override tường minh; rỗng → LLM_MODEL toàn cục (plan 30 routing
-    đã resolve ở tầng chat_structured nên thường không rỗng)."""
+    đã resolve ở tầng chat_structured nên thường không rỗng). `temperature`
+    rỗng = 0 (mặc định cả hệ); `reasoning` → `extra_body.reasoning` (OpenRouter)."""
     kwargs: dict[str, Any] = {
         "model": model or get_settings().LLM_MODEL,
         "messages": messages,
-        "temperature": 0,
+        "temperature": 0 if temperature is None else temperature,
         "max_tokens": min(max_tokens or get_settings().LLM_MAX_TOKENS, get_settings().LLM_MAX_TOKENS),
     }
     if response_format is not None:
         kwargs["response_format"] = response_format
+    if reasoning is not None:
+        kwargs["extra_body"] = {"reasoning": reasoning}
     client = _get_client()
     resp = _call_with_deadline(
         lambda: client.chat.completions.create(**kwargs),
@@ -246,6 +259,7 @@ def chat_structured(
     analysis_run_id: Any | None = None,
     session_factory: Any | None = None,
     model: str | None = None,
+    temperature: float | None = None,
 ) -> BaseModel:
     """Gọi LLM chat ép đầu ra khớp `schema` theo fallback chain khóa ở header.
 
@@ -257,6 +271,9 @@ def chat_structured(
 
     `model`: override tường minh (hiếm cần); mặc định resolve qua routing per
     use case (plan 30) dựa trên `call_type` — xem `_CALL_TYPE_USE_CASE`.
+
+    `temperature`: rỗng = 0. Reasoning (OpenRouter) tự resolve theo use case
+    (`REASONING_<USE_CASE>`, plan 47); chỉ gửi xuống `_api_call` khi có giá trị.
     """
     global _structured_output_mode
     from app.db.session import SessionLocal
@@ -264,6 +281,12 @@ def chat_structured(
     factory = session_factory or SessionLocal
     model_name = _resolve_model(call_type, model)
     max_tokens = _MAX_TOKENS_BY_CALL_TYPE.get(call_type.value)
+    call_extra: dict[str, Any] = {}
+    if temperature is not None:
+        call_extra["temperature"] = temperature
+    reasoning = _resolve_reasoning(call_type)
+    if reasoning is not None:
+        call_extra["reasoning"] = reasoning
     name = f"{call_type.value}:{schema.__name__}"
     base_messages = [
         {"role": "system", "content": system},
@@ -310,7 +333,7 @@ def chat_structured(
     usage_a: dict[str, int] | None = None
     obs = _start_obs("A:json_schema", base_messages)
     try:
-        content_a, usage_a = _api_call(base_messages, fmt, model_name, max_tokens=max_tokens)
+        content_a, usage_a = _api_call(base_messages, fmt, model_name, max_tokens=max_tokens, **call_extra)
     except Exception as exc:  # noqa: BLE001 — mọi provider error đều rơi xuống Mode B
         a_error = f"provider: {type(exc).__name__}: {exc}"
         latency = int((time.perf_counter() - t0) * 1000)
@@ -360,7 +383,7 @@ def chat_structured(
         content_b, usage_b = "", None
         obs = _start_obs(f"B:prompt_json#{attempt + 1}", b_messages)
         try:
-            content_b, usage_b = _api_call(b_messages, None, model_name, max_tokens=max_tokens)
+            content_b, usage_b = _api_call(b_messages, None, model_name, max_tokens=max_tokens, **call_extra)
         except Exception as exc:  # noqa: BLE001
             b_error = f"provider: {type(exc).__name__}: {exc}"
             latency = int((time.perf_counter() - t0) * 1000)

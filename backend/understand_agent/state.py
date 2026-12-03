@@ -39,5 +39,8 @@ class UnderstandState(TypedDict, total=False):
     decision: dict[str, Any] | None
     final_status: str
     review_round_start: int
+    #: len(tool_history) lúc bắt đầu vòng "Điều tra thêm" — planner biết vòng này
+    #: đã đọc phản hồi gốc theo yêu cầu người duyệt chưa (plan 47)
+    review_round_tool_start: int
     review_feedback: str | None
     insights_created: Annotated[list[str], _add_list]

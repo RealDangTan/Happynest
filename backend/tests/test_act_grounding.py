@@ -172,7 +172,7 @@ def test_generate_includes_safe_evidence_and_persists_grounding(monkeypatch):
         payload = json.loads(user)
         assert payload["insight"]["evidence"][0]["statement"] == "Users cannot correct answers"
         assert len(payload["best_practices"]) == 18
-        assert kwargs["prompt_version"] == "act-v2"
+        assert kwargs["prompt_version"] == "act-v3"
         return schema.model_validate(proposal_payload([str(evidence_id)], "improve"))
 
     monkeypatch.setattr(act_agent, "chat_structured", generated)

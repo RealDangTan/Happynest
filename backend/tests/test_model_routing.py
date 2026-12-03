@@ -22,6 +22,7 @@ USE_CASES = (
     "cluster_name",
     "insight",
     "understand",
+    "understand_synthesize",
     "act",
 )
 
@@ -159,6 +160,80 @@ def test_chat_structured_enrich_call_type_routes(monkeypatch, routing_settings):
         session_factory=lambda: _FakeSession(),
     )
     assert captured["api_model"] == "cheap/enricher-model"
+
+
+def test_synthesize_knob_falls_back_to_understand(monkeypatch, routing_settings):
+    """Plan 47: MODEL_UNDERSTAND_SYNTHESIZE rỗng → MODEL_UNDERSTAND → LLM_MODEL."""
+    assert routing_settings.llm_model_for("understand_synthesize") == "base/default-model"
+    monkeypatch.setenv("MODEL_UNDERSTAND", "mid/understand-model")
+    get_settings.cache_clear()
+    assert get_settings().llm_model_for("understand_synthesize") == "mid/understand-model"
+    monkeypatch.setenv("MODEL_UNDERSTAND_SYNTHESIZE", "sharp/writer-model")
+    get_settings.cache_clear()
+    assert get_settings().llm_model_for("understand_synthesize") == "sharp/writer-model"
+    assert get_settings().llm_model_for("understand") == "mid/understand-model"
+
+
+@pytest.mark.parametrize(
+    ("raw", "expected"),
+    [("off", {"enabled": False}), ("low", {"effort": "low"}), ("HIGH", {"effort": "high"}),
+     ("", None), ("weird", None)],
+)
+def test_reasoning_knob(monkeypatch, routing_settings, raw, expected):
+    monkeypatch.setenv("REASONING_UNDERSTAND_SYNTHESIZE", raw)
+    get_settings.cache_clear()
+    assert get_settings().llm_reasoning_for("understand_synthesize") == expected
+    assert get_settings().llm_reasoning_for("understand") is None
+    assert get_settings().llm_reasoning_for(None) is None
+
+
+def test_synthesize_call_passes_reasoning_and_temperature(monkeypatch, routing_settings):
+    """Model reasoning-mặc-định (deepseek-v4.1-flash, glm-5.3) đốt hết max_tokens
+    nếu không gửi `reasoning`; call khác KHÔNG nhận kwarg mới (fake cũ vẫn chạy)."""
+    monkeypatch.setenv("MODEL_UNDERSTAND_SYNTHESIZE", "sharp/writer-model")
+    monkeypatch.setenv("REASONING_UNDERSTAND_SYNTHESIZE", "off")
+    get_settings.cache_clear()
+    calls: list[dict] = []
+
+    def _fake_api_call(messages, response_format, model=None, max_tokens=None, **extra):
+        calls.append({"model": model, **extra})
+        return '{"name": "ok"}', None
+
+    monkeypatch.setattr(llm_client, "_api_call", _fake_api_call)
+    monkeypatch.setattr(llm_client, "_record_attempt", lambda **kwargs: None)
+    llm_client.chat_structured(
+        "system", "user", _Tiny, call_type=llm_client.LlmCallType.synthesize,
+        prompt_version="v1", session_factory=lambda: _FakeSession(), temperature=0.7,
+    )
+    llm_client.chat_structured(
+        "system", "user", _Tiny, call_type=llm_client.LlmCallType.plan,
+        prompt_version="v1", session_factory=lambda: _FakeSession(),
+    )
+    assert calls[0] == {"model": "sharp/writer-model", "temperature": 0.7, "reasoning": {"enabled": False}}
+    assert calls[1] == {"model": "base/default-model"}
+
+
+def test_api_call_sends_reasoning_in_extra_body(monkeypatch, routing_settings):
+    seen: dict = {}
+
+    class _Resp:
+        choices = [type("C", (), {"message": type("M", (), {"content": "{}"})()})()]
+        usage = None
+
+    class _Completions:
+        def create(self, **kwargs):
+            seen.update(kwargs)
+            return _Resp()
+
+    fake_client = type("Cl", (), {"chat": type("Ch", (), {"completions": _Completions()})()})()
+    monkeypatch.setattr(llm_client, "_get_client", lambda: fake_client)
+    llm_client._api_call([{"role": "user", "content": "x"}], None, "m", 100,
+                         temperature=0.7, reasoning={"effort": "low"})
+    assert seen["temperature"] == 0.7
+    assert seen["extra_body"] == {"reasoning": {"effort": "low"}}
+    seen.clear()
+    llm_client._api_call([{"role": "user", "content": "x"}], None, "m", 100)
+    assert seen["temperature"] == 0 and "extra_body" not in seen
 
 
 def test_call_type_map_covers_all_enum_chat_values() -> None:
