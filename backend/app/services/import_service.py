@@ -11,6 +11,7 @@ pipeline. LLM mapper chỉ thấy PROFILE, không thấy data raw (VoC OS §7).
 
 import csv
 import io
+import logging
 import uuid
 from datetime import UTC, datetime, timedelta, timezone
 from pathlib import Path
@@ -30,6 +31,8 @@ from app.services import schema_registry
 from app.services.llm_mapper import build_mapping_proposal
 from app.services.presidio_service import sanitize
 from app.services.profiler import profile_csv_bytes
+
+logger = logging.getLogger(__name__)
 
 
 class ImportStateError(Exception):
@@ -492,6 +495,9 @@ def execute_import_background(
 
     execute_import tự set failed + report khi lỗi; wrapper chỉ nuốt exception
     để BackgroundTasks không nổ process.
+
+    Plan 46: nạp được ≥ 1 dòng → tự sinh đề xuất taxonomy (job nền, chỉ bản
+    nháp) SAU khi session import đã đóng. Lỗi taxonomy không ảnh hưởng import.
     """
     from app.db.session import SessionLocal
 
@@ -499,12 +505,21 @@ def execute_import_background(
         import_row = db.get(Import, import_id)
         if import_row is None:
             return
+        product_id = import_row.product_id
         try:
-            execute_import(
+            report = execute_import(
                 db, import_row, final_map, meta_fields, default_source=default_source
             )
         except Exception:  # noqa: BLE001 — status/report đã ghi trong execute_import
-            pass
+            return
+
+    if (report or {}).get("imported", 0) > 0:
+        try:
+            from app.services.taxonomy_jobs import trigger_after_import
+
+            trigger_after_import(product_id, import_id)
+        except Exception:  # noqa: BLE001 — import đã xong, taxonomy chỉ là bước phụ
+            logger.exception("taxonomy auto-run after import %s failed", import_id)
 
 
 def apply_mapping_decision(

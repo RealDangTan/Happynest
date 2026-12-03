@@ -21,6 +21,9 @@ if os.environ.get("TEST_DATABASE_URL"):
 # Unit suite không bắn trace synthetic lên Langfuse Cloud thật (node agent giờ ghi
 # span/event trực tiếp). Test cần tracing tự monkeypatch settings; đặt env để bật lại.
 os.environ.setdefault("LANGFUSE_TRACING_ENABLED", "false")
+# Plan 46: import xong tự sinh taxonomy (gọi LLM thật) — suite import không được
+# đốt LLM; test của tính năng tự bật cờ + mock.
+os.environ.setdefault("TAXONOMY_AUTO_GENERATE_AFTER_IMPORT", "false")
 
 import pytest
 from fastapi.testclient import TestClient

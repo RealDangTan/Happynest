@@ -187,6 +187,18 @@ const vi = {
       nextBody:
         "AI gắn chủ đề, mức độ và cảm xúc cho từng phản hồi vừa nhập. Bạn xem ước tính chi phí trước khi chạy.",
       classify: "Phân loại ngay",
+      taxonomyRunningTitle: "AI đang sinh cây chủ đề",
+      taxonomyRunningBody:
+        "Tự chạy sau khi nhập: chọn chủ đề cha từ mẫu phản hồi, rồi đọc thêm phản hồi của từng cha để chia chủ đề con. Bạn không cần chờ ở đây.",
+      taxonomyReadyTitle: (roots: number, children: number) =>
+        `Đề xuất ${roots} chủ đề cha · ${children} chủ đề con đã sẵn sàng`,
+      taxonomyReadyBody:
+        "Bản nháp chờ bạn duyệt. Áp dụng xong, AI phân loại phản hồi theo đúng bộ chủ đề này.",
+      taxonomyReview: "Duyệt cây chủ đề",
+      taxonomyAppliedTitle: "Bộ chủ đề đã được áp dụng",
+      taxonomyFailedTitle: "Chưa sinh được đề xuất chủ đề",
+      taxonomyFailedBody: "Thử lại ở trang Chủ đề.",
+      taxonomyOpen: "Mở trang Chủ đề",
     },
   },
   vault: {
@@ -475,6 +487,16 @@ const vi = {
         title: "Tạo bộ chủ đề cho sản phẩm",
         body: "AI đọc mẫu phản hồi và đề xuất các chủ đề (vd: đăng nhập, thanh toán). Bạn duyệt rồi áp dụng — sau đó AI phân loại theo đúng các chủ đề này.",
         cta: "Tạo bộ chủ đề",
+      },
+      draftingTopics: {
+        title: "AI đang sinh cây chủ đề",
+        body: "Tự chạy sau khi nhập: chủ đề cha trước, rồi chủ đề con cho từng cha. Bạn có thể rời màn này.",
+        cta: "Xem tiến độ",
+      },
+      reviewTopics: {
+        title: "Duyệt cây chủ đề AI vừa đề xuất",
+        body: "Bản nháp gồm chủ đề cha và chủ đề con. Sửa hoặc bỏ chọn rồi áp dụng — sau đó AI phân loại theo bộ này.",
+        cta: "Duyệt cây chủ đề",
       },
       reclassify: {
         title: (n: number) => `${n} phản hồi chưa có chủ đề`,
@@ -868,6 +890,18 @@ const en: Dictionary = {
       nextBody:
         "AI tags each imported item with topic, severity and sentiment. You see the cost estimate before it runs.",
       classify: "Classify now",
+      taxonomyRunningTitle: "AI is drafting the topic tree",
+      taxonomyRunningBody:
+        "Started automatically after import: parent topics from a feedback sample, then more feedback per parent to split it into child topics. No need to wait here.",
+      taxonomyReadyTitle: (roots: number, children: number) =>
+        `Draft ready: ${roots} parent topics · ${children} child topics`,
+      taxonomyReadyBody:
+        "The draft waits for your review. Once applied, AI classifies feedback against exactly these topics.",
+      taxonomyReview: "Review topic tree",
+      taxonomyAppliedTitle: "The topic set has been applied",
+      taxonomyFailedTitle: "Could not draft topics",
+      taxonomyFailedBody: "Try again on the Topics page.",
+      taxonomyOpen: "Open Topics",
     },
   },
   vault: {
@@ -1156,6 +1190,16 @@ const en: Dictionary = {
         title: "Create the topic set for this product",
         body: "AI reads sample feedback and proposes topics (e.g. login, billing). You review and apply them — then AI classifies against exactly these topics.",
         cta: "Create topics",
+      },
+      draftingTopics: {
+        title: "AI is drafting the topic tree",
+        body: "Started automatically after import: parent topics first, then child topics per parent. You can leave this screen.",
+        cta: "View progress",
+      },
+      reviewTopics: {
+        title: "Review the topic tree AI just drafted",
+        body: "The draft has parent and child topics. Edit or deselect, then apply — AI classifies against this set afterwards.",
+        cta: "Review topic tree",
       },
       reclassify: {
         title: (n: number) => `${n} feedback without a topic`,

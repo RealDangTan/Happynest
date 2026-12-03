@@ -9,12 +9,18 @@ KHÔNG còn gọi từ runner.
 
 Slug (plan 31): id ổn định cho topic label — root = slugify(name), con =
 `slug_cha.slugify(name)`; BẤT BIẾN khi rename `name` (dataset cũ không vỡ).
+
+Plan 46: generate chạy 2 lượt (cha từ mẫu phân tầng → con cho từng cha từ căn
+cứ riêng); job nền ở `taxonomy_jobs.py` tự chạy sau import, vẫn chỉ sinh nháp.
 """
 
 import json
+import logging
 import re
 import unicodedata
 import uuid
+from concurrent.futures import ThreadPoolExecutor
+from dataclasses import dataclass
 from datetime import datetime, timezone
 
 from sqlalchemy import func, select
@@ -25,8 +31,16 @@ from app.models.enums import LlmCallType
 from app.models.feedback import Feedback
 from app.models.product import Product
 from app.models.taxonomy import Taxonomy
-from app.schemas.taxonomy import TopicRecommendationOut, TaxonomyProposalOut
+from app.schemas.taxonomy import (
+    ProposedTopic,
+    TaxonomyChildrenOut,
+    TaxonomyProposalOut,
+    TaxonomyRootsOut,
+    TopicRecommendationOut,
+)
 from app.services.llm_client import chat_structured
+
+logger = logging.getLogger(__name__)
 
 #: Nhánh canonical gốc seed cho product mới (VoC OS §20) — migration 0010 seed
 #: tên tiếng Anh, 0021 vi hóa `name` (2026-10-22), 0023 ĐẢO lại (2026-10-23):
@@ -415,22 +429,17 @@ def delete_manual_node(db: Session, product: Product, *, slug: str) -> Taxonomy 
 # GPT taxonomy proposal (plan 31 — spec Listen §2): GPT discovers, human applies
 # ---------------------------------------------------------------------------
 
-PROMPT_VERSION_TAXONOMY = "v5"
+PROMPT_VERSION_TAXONOMY = "v6"
 
-# v4→v5 (2026-10-24): (1) sampling không còn "N feedback mới nhất" (bias theo
-# đợt sự cố gần đây) — `_stratified_samples` gộp trùng lặp, chia corpus thành
-# bucket thời gian đều, round-robin mỗi bucket; prompt nhận `corpus_stats`
-# (tổng thật, khoảng thời gian, nguồn, số trùng gộp) + sample kèm
-# occurred_at/source để model KHÔNG suy tần suất từ mẫu. (2) Chạy tốt khi
-# user KHÔNG đưa context: suy luận loại sản phẩm từ product + sample. (3) Quy
-# tắc nhất quán thuật ngữ (Title Case, từ điển thuật ngữ chuẩn ngành, không
-# pha VI trong name EN). Nguyên tắc PHÂN CÔNG TRỤC + 2 lớp name/name_vi của
-# v4 giữ nguyên.
-_GENERATE_SYSTEM = """Bạn là chuyên gia thiết kế taxonomy phân loại phản hồi người dùng (VoC) về sản phẩm số có tính năng AI — \
-vai trò của bạn là người soạn codebook nghiên cứu UX. \
-Văn phong làm việc: tiếng Việt, trộn thuật ngữ kỹ thuật tiếng Anh là bình thường.
-
-Nguyên tắc số 1 — PHÂN CÔNG TRỤC: taxonomy chỉ trả lời MỘT câu hỏi: "feedback nói VỀ CÁI GÌ?" \
+# v5→v6 (plan 46, 2026-12-03): SINH 2 LƯỢT thay cho một lượt xin cả cây. v5
+# đưa 30 mẫu rồi xin luôn gốc + con "chỉ khi đủ bằng chứng" → mỗi gốc chỉ có
+# ~5 mẫu nên model gần như không sinh con (DB dev: 5–14 gốc, 0–2 con). v6:
+# (1) lượt CHA: 30 mẫu phân tầng (giữ sampling v5) → 3–7 chủ đề cha + từ khoá
+# + mẫu thuộc về; (2) code gom thêm phản hồi của TỪNG cha trên toàn corpus
+# theo từ khoá; (3) lượt CON: mỗi cha một call, đọc căn cứ riêng → 2–6 con kèm
+# evidence_ids, guard chương trình lọc con yếu/trùng. Nguyên tắc PHÂN CÔNG TRỤC
+# + 2 lớp name/name_vi + quy tắc thuật ngữ của v4/v5 giữ nguyên.
+_AXIS_RULES = """Nguyên tắc số 1 — PHÂN CÔNG TRỤC: taxonomy chỉ trả lời MỘT câu hỏi: "feedback nói VỀ CÁI GÌ?" \
 (chủ đề / mảng sản phẩm). Các trục khác đã có trường riêng của pipeline, KHÔNG được nhét vào tên topic:
 - Tốt/xấu, khen/chê → sentiment. Tên topic KHÔNG chứa "tốt", "tệ", "hay", "kém", "good", "bad".
 - Bug / feature request / câu hỏi / khen → intent. Tên topic KHÔNG cần chữ "lỗi", "error", "yêu cầu thêm".
@@ -439,79 +448,92 @@ Tên topic KHÔNG chứa từ chỉ mức độ hay trạng thái.
 Ví dụ chuyển hoá: "Sync note-taking chậm" → topic "Note Sync"; "Quá nhiều quảng cáo" → "Advertising"; \
 "Chế độ offline cho voice" → "Voice Mode".
 
+Một topic đạt chuẩn:
+- name: danh từ / cụm danh từ TIẾNG ANH ≤ 4 từ chỉ MẢNG hoặc TÍNH NĂNG — Title Case ("Note Sync", KHÔNG \
+"note sync"); thuật ngữ chuẩn ngành như sản phẩm chuyên nghiệp dùng; KHÔNG trộn chữ tiếng Việt vào `name`; \
+KHÔNG chép nguyên câu user; KHÔNG chứa động từ/trạng thái. `name` LUÔN tiếng Anh bất kể ngôn ngữ feedback.
+- name_vi: BẮT BUỘC — cụm danh từ TIẾNG VIỆT ≤ 4 từ tương ứng 1:1 với `name`; giữ nguyên thuật ngữ cộng \
+đồng VN quen dùng ("Sync", "UI/UX", "Onboarding", "Prompt"); vd "Note Sync" → "Đồng bộ ghi chú".
+- description BẮT BUỘC (1–2 câu, tiếng Việt): cái gì THUỘC và cái gì KHÔNG THUỘC topic, kèm vài từ khoá \
+đặc trưng.
+- KHÔNG tạo topic "Khác/Other" (hệ thống có sẵn), KHÔNG tạo topic về cảm xúc/sentiment/mức độ."""
+
+_ROOTS_SYSTEM = f"""Bạn là chuyên gia thiết kế taxonomy phân loại phản hồi người dùng (VoC) về sản phẩm số có tính năng AI — \
+vai trò của bạn là người soạn codebook nghiên cứu UX. Văn phong làm việc: tiếng Việt, trộn thuật ngữ kỹ thuật \
+tiếng Anh là bình thường.
+
+Đây là LƯỢT 1/2 — CHỈ sinh các chủ đề CHA (cấp gốc). Lượt 2 hệ thống sẽ gom thêm phản hồi của TỪNG cha \
+trong toàn bộ dữ liệu rồi chia cha thành chủ đề con — nên ở lượt này KHÔNG sinh chủ đề con, và mỗi cha phải \
+đủ RỘNG để chứa được 2–6 khía cạnh con.
+
+{_AXIS_RULES}
+
 INPUT (payload user):
 - `product`: tên + mô tả sản phẩm. `context` (product_type/use_case/persona) CÓ THỂ TRỐNG — khi đó tự suy \
-loại sản phẩm & người dùng từ `product` + `sample_feedback`; KHÔNG hỏi lại, KHÔNG từ chối, KHÔNG bịa chi tiết \
-không có bằng chứng (chỉ dùng product name/description và nội dung feedback).
-- `corpus_stats`: bối cảnh corpus THẬT (tổng feedback, khoảng thời gian, phân bố nguồn, số bản trùng đã gộp). \
-Dùng để kiểm tra độ phủ, KHÔNG dùng để suy tần suất chủ đề.
-- `sample_feedback`: các feedback ĐÃ ẨN DANH, được CHỌN PHÂN TẦNG đều theo thời gian (round-robin các bucket) \
-nên một đợt sự cố gần đây KHÔNG chiếm ưu thế trong mẫu. Mỗi mục có `occurred_at` + `source` + `text`. \
-Nhiều feedback nói CHUNG một sự cố (dù rải across thời gian) vẫn là MỘT chủ đề — tần suất thật nằm ở \
-intent/severity, không phải việc tạo nhiều topic gần giống nhau.
-- `existing_taxonomy`: các topic ĐANG CÓ (name + name_vi + description) — ưu tiên tái dùng; `parent` có thể là \
-một name trong đó để gắn khía cạnh mới vào nhánh hiện có.
+loại sản phẩm & người dùng từ `product` + `sample_feedback`; KHÔNG hỏi lại, KHÔNG từ chối, KHÔNG bịa chi tiết.
+- `corpus_stats`: bối cảnh corpus THẬT (tổng feedback, khoảng thời gian, nguồn, số bản trùng đã gộp). Dùng để \
+kiểm tra độ phủ, KHÔNG dùng để suy tần suất chủ đề.
+- `sample_feedback`: feedback ĐÃ ẨN DANH, chọn PHÂN TẦNG đều theo thời gian. Mỗi mục có `id` (s1, s2…), \
+`occurred_at`, `source`, `text`.
+- `existing_taxonomy`: topic ĐANG CÓ (name, name_vi, parent, description). Mảng nào đã có ở cấp gốc \
+(parent = null) thì dùng lại ĐÚNG `name` đó thay vì đặt tên mới.
 
-Nhiệm vụ: từ sample + corpus_stats + existing_taxonomy, đề xuất topic hierarchy 2 cấp (gốc → con) \
-là BỘ NHÃN ĐÓNG cho các run phân loại feedback TƯƠNG LAI — bộ phân loại chỉ thấy TÊN topic, nên topic \
-phải tự giải thích được và xếp được cả feedback chưa tồn tại.
+Nhiệm vụ: đề xuất 3–7 chủ đề CHA là các MẢNG LỚN của sản phẩm/dịch vụ, MECE (không chồng lấn), gộp lại phủ \
+≥ 90% sample. Trước khi trả JSON, rà checklist chiều phi chức năng trên TOÀN BỘ sample (chỉ giữ mục có bằng \
+chứng): hiệu năng/ổn định, đồng bộ/dữ liệu, tài khoản/đăng nhập, giá/thanh toán, quảng cáo, onboarding, \
+quyền riêng tư/bảo mật, UI/UX, chất lượng đầu ra AI, hỗ trợ khách hàng.
 
-Một topic đạt chuẩn:
-- name: danh từ / cụm danh từ TIẾNG ANH ≤ 4 từ chỉ MẢNG hoặc TÍNH NĂNG của sản phẩm — viết Title Case \
-("Note Sync", KHÔNG "note sync"); dùng thuật ngữ chuẩn ngành như một sản phẩm chuyên nghiệp dùng: \
-Account Management, Onboarding, Notifications, Data Sync, Performance, Billing & Payments, Privacy & Security, \
-AI Output Quality; KHÔNG trộn chữ tiếng Việt vào `name`; KHÔNG phải câu hay mô tả vấn đề của một tính năng \
-cụ thể; KHÔNG chép nguyên câu của user; KHÔNG chứa động từ/trạng thái. `name` là nhãn canonical dùng cho mọi \
-run phân loại — LUÔN tiếng Anh bất kể ngôn ngữ của sample feedback.
-- name_vi: BẮT BUỘC — cụm danh từ TIẾNG VIỆT ≤ 4 từ tương ứng 1:1 với `name`; KHÔNG dịch word-by-word khi \
-cộng đồng VN dùng nguyên thuật ngữ (giữ "Sync", "UI/UX", "Onboarding", "Prompt" như bình thường); \
-vd "Note Sync" → "Đồng bộ ghi chú", "Billing & Payments" → "Thanh toán", "AI Output Quality" → "Chất lượng đầu ra AI".
-- description BẮT BUỘC (1–2 câu, tiếng Việt): tiêu chí cái gì THUỘC và cái gì KHÔNG THUỘC topic, \
-kèm vài từ khoá đặc trưng (tiếng Việt + tiếng Anh).
+Mỗi cha kèm:
+- `keywords`: 6–12 từ khoá / cụm ngắn (1–3 từ) mà người dùng HAY VIẾT khi nói về mảng này — tiếng Việt CÓ \
+DẤU đúng như trong feedback + tiếng Anh. Hệ thống dùng chúng để tìm thêm phản hồi cùng mảng trong toàn bộ dữ \
+liệu, nên tránh từ quá chung ("app", "ứng dụng", "lỗi", "không", "bị").
+- `sample_ids`: id các mẫu (s1, s2…) thuộc về cha này. Mỗi mẫu thuộc tối đa MỘT cha; mẫu không thuộc cha \
+nào thì bỏ qua.
 
-Cấu trúc & độ phủ:
-- 3–6 topic GỐC là các mảng lớn của sản phẩm/dịch vụ; mỗi gốc 0–5 topic CON là tính năng/khía cạnh, \
-chỉ thêm khi sample có đủ bằng chứng.
-- MECE: topic KHÔNG chồng lấn (một feedback xếp đúng 1 topic chính); gộp tất cả phủ ≥ 90% sample. \
-Chủ đề chỉ có 1–2 sample ủng hộ → KHÔNG tạo topic riêng, gộp vào topic rộng phù hợp.
-- TRƯỚC KHI TRẢ JSON: rà checklist chiều phi chức năng trên TOÀN BỘ sample (mỗi mục — có bằng chứng \
-trong sample không? chưa chắc = bỏ, KHÔNG bịa): hiệu năng/tốc độ, ổn định/crash, đồng bộ/dữ liệu, \
-tài khoản/đăng nhập, giá/gói/thanh toán, quảng cáo/monetization, onboarding/kích hoạt, quyền riêng \
-tư/bảo mật, UI/UX, chất lượng đầu ra AI (hallucination/sai/không hữu ích), hỗ trợ khách hàng.
-- KHÔNG tạo topic "Khác/Other" (hệ thống có sẵn), KHÔNG tạo topic về cảm xúc/sentiment/mức độ.
-- `parent` phải là `name` CHÍNH XÁC (tiếng Anh) của một topic khác trong danh sách hoặc trong \
-existing_taxonomy; None cho topic gốc.
+Ví dụ HÌNH THỨC (app GIAO ĐỒ ĂN — chỉ minh hoạ, KHÔNG copy nội dung): cha "Delivery" (name_vi "Giao hàng"), \
+keywords ["giao hàng", "shipper", "giao trễ", "phí ship", "delivery", "tài xế"], sample_ids ["s2", "s7"].
 
-Ví dụ HÌNH THỨC đúng (app GIAO ĐỒ ĂN — chỉ minh hoạ cấu trúc, KHÔNG copy nội dung):
-- Gốc "Delivery" (name_vi "Giao hàng") → con "Delivery Time" ("Thời gian giao"), "Delivery Fee" ("Phí giao hàng")
-- Gốc "Orders & Payment" ("Đơn & Thanh toán") → con "Order Status" ("Trạng thái đơn"), "Refund" ("Hoàn tiền")
-- Gốc "Food Quality" ("Chất lượng món") → con "Dish Search" ("Tìm kiếm món")
-Feedback "shipper giao trễ 2 tiếng, quá kém" → topic "Delivery → Delivery Time" \
-("trễ", "kém" nằm ở sentiment/severity, KHÔNG nằm trong tên topic).
+Chỉ trả về JSON object khớp schema, không text thừa."""
+
+_CHILDREN_SYSTEM = f"""Bạn là chuyên gia thiết kế taxonomy phân loại phản hồi người dùng (VoC) — người soạn codebook \
+nghiên cứu UX. Văn phong làm việc: tiếng Việt, trộn thuật ngữ kỹ thuật tiếng Anh là bình thường.
+
+Đây là LƯỢT 2/2 — CHIA NHỎ một chủ đề CHA thành các chủ đề CON dựa trên phản hồi thật của chính cha đó.
+
+{_AXIS_RULES}
+
+INPUT (payload user):
+- `parent`: chủ đề cha (name, name_vi, description).
+- `sibling_roots`: các chủ đề cha KHÁC — nội dung thuộc chúng KHÔNG phải con của `parent`.
+- `existing_children`: con ĐANG CÓ của `parent` (nếu có) — ý trùng thì dùng lại ĐÚNG `name`, không tạo bản \
+gần giống.
+- `evidence_feedback`: phản hồi ĐÃ ẨN DANH, mỗi mục có `id` (e1, e2…) + `text`. Hệ thống gom theo từ khoá nên \
+CÓ THỂ lẫn phản hồi không thuộc `parent` — bỏ qua chúng.
+
+Quy tắc:
+- 2–6 chủ đề CON; mỗi con là TÍNH NĂNG / KHÍA CẠNH cụ thể hơn, nằm TRỌN trong phạm vi `parent`. Con không \
+được lặp lại phạm vi của chính `parent` (vd không có con "Advertising" trong cha "Advertising") và không \
+trùng `sibling_roots`.
+- MECE giữa các con: một phản hồi xếp đúng một con.
+- `evidence_ids`: id các phản hồi (e1…) ủng hộ con đó — ÍT NHẤT 2. Khía cạnh chỉ có 1 phản hồi → KHÔNG tạo con \
+riêng (gộp vào con rộng hơn hoặc bỏ).
+- Căn cứ không đủ để chia nhỏ (mọi phản hồi cùng một khía cạnh, hoặc gần như không thuộc `parent`) → trả \
+`children` rỗng, KHÔNG bịa.
+
+Ví dụ HÌNH THỨC (app GIAO ĐỒ ĂN — chỉ minh hoạ): cha "Delivery" → con "Delivery Time" ("Thời gian giao", \
+evidence_ids ["e1", "e4", "e9"]), "Delivery Fee" ("Phí giao hàng"), "Courier Behavior" ("Thái độ tài xế"). \
+Feedback "shipper giao trễ 2 tiếng, quá kém" thuộc "Delivery Time" ("trễ", "kém" là severity/sentiment).
 
 Chỉ trả về JSON object khớp schema, không text thừa."""
 
 
-def _stratified_samples(
-    db: Session,
-    product_id: uuid.UUID,
-    *,
-    limit: int,
-    pool_cap: int = 1000,
-) -> tuple[list[dict], dict]:
-    """Chọn mẫu feedback phân tầng theo THỜI GIAN (prompt v5, 2026-10-24).
+def _unique_corpus(
+    db: Session, product_id: uuid.UUID, *, pool_cap: int = 1000
+) -> tuple[list, int, int]:
+    """Corpus đã ẩn danh của product, gộp trùng văn bản (giữ bản MỚI NHẤT).
 
-    Thay cho "N feedback mới nhất" (bias theo đợt sự cố gần đây — một wave bug
-    chiếm hết slot mẫu): gộp trùng lặp văn bản, chia corpus thành bucket thời
-    gian đều, round-robin mỗi bucket oldest→newest → mẫu phủ TOÀN BỘ khoảng
-    thời gian. Trả (samples, corpus_stats) — stats vào prompt để model biết
-    bối cảnh corpus thật (tổng/khoảng thời gian/nguồn/số trùng gộp) thay vì
-    suy tần suất từ mẫu. Deterministic, KHÔNG tốn LLM. Dataset ≤ 1500 rows
-    (AGENTS.md) nên pool_cap 1000 luôn phủ toàn corpus thực tế.
-
-    ⚠️ PII boundary: chỉ cột `feedback_text` (đã qua presidio khi ingest) được
-    đưa ra — `raw_content` không bao giờ.
-    """
+    Trả (unique_rows newest→oldest, pool_size, duplicates_merged). Row có
+    `.occurred_at/.source/.feedback_text`. ⚠️ PII boundary: chỉ `feedback_text`."""
     rows = db.execute(
         select(
             Feedback.occurred_at,
@@ -540,6 +562,36 @@ def _stratified_samples(
             continue
         seen.add(key)
         unique.append(row)
+    return unique, pool_size, duplicates_merged
+
+
+def _stratified_samples(
+    db: Session,
+    product_id: uuid.UUID,
+    *,
+    limit: int,
+    pool_cap: int = 1000,
+    corpus: tuple[list, int, int] | None = None,
+) -> tuple[list[dict], dict]:
+    """Chọn mẫu feedback phân tầng theo THỜI GIAN (prompt v5, 2026-10-24).
+
+    Thay cho "N feedback mới nhất" (bias theo đợt sự cố gần đây — một wave bug
+    chiếm hết slot mẫu): gộp trùng lặp văn bản, chia corpus thành bucket thời
+    gian đều, round-robin mỗi bucket oldest→newest → mẫu phủ TOÀN BỘ khoảng
+    thời gian. Trả (samples, corpus_stats) — stats vào prompt để model biết
+    bối cảnh corpus thật (tổng/khoảng thời gian/nguồn/số trùng gộp) thay vì
+    suy tần suất từ mẫu. Deterministic, KHÔNG tốn LLM. Dataset ≤ 1500 rows
+    (AGENTS.md) nên pool_cap 1000 luôn phủ toàn corpus thực tế.
+
+    `corpus`: kết quả `_unique_corpus` đã đọc sẵn (plan 46 dùng lại cho việc
+    gom căn cứ lượt 2 — không đọc DB hai lần).
+
+    ⚠️ PII boundary: chỉ cột `feedback_text` (đã qua presidio khi ingest) được
+    đưa ra — `raw_content` không bao giờ.
+    """
+    unique, pool_size, duplicates_merged = corpus or _unique_corpus(
+        db, product_id, pool_cap=pool_cap
+    )
 
     if not unique:
         return [], {
@@ -605,6 +657,325 @@ def _stratified_samples(
     return samples, stats
 
 
+#: Plan 46 — ngưỡng của lượt CON.
+MAX_ROOTS = 7  # 7 cha × 6 con = 49 ≤ 60 topic của TaxonomyProposalOut
+MAX_CHILDREN_PER_ROOT = 6
+CHILD_MIN_EVIDENCE = 2  # con phải có ≥ 2 phản hồi căn cứ hợp lệ
+ROOT_MIN_EVIDENCE = 3  # cha < 3 căn cứ → không gọi LLM chia con
+CHILD_WORKERS = 4
+_MIN_KEYWORD_LEN = 3
+
+
+@dataclass
+class GenerationInput:
+    """Dữ liệu ĐÃ ĐỌC từ DB cho một lượt sinh — plain dict, không ORM, để job
+    nền đóng session trước khi gọi LLM (không giữ connection khi chờ provider)."""
+
+    product: dict
+    context: dict
+    stats: dict
+    samples: list[dict]  # {"id": "s1", occurred_at, source, text}
+    corpus: list[dict]  # toàn bộ văn bản đã gộp trùng, mới → cũ: {occurred_at, source, text}
+    existing: list[dict]  # get_active_taxonomy_context
+
+
+def fold_text(text: str) -> str:
+    """casefold + bỏ dấu tiếng Việt (đ → d) + gọn khoảng trắng — so khớp từ khoá
+    không phụ thuộc người dùng gõ có dấu hay không."""
+    normalized = unicodedata.normalize("NFD", text.casefold().replace("đ", "d"))
+    stripped = "".join(ch for ch in normalized if not unicodedata.combining(ch))
+    return " ".join(stripped.split())
+
+
+def has_sanitized_feedback(db: Session, product_id: uuid.UUID) -> bool:
+    return (
+        db.scalar(
+            select(Feedback.id)
+            .where(Feedback.product_id == product_id, Feedback.feedback_text.is_not(None))
+            .limit(1)
+        )
+        is not None
+    )
+
+
+def collect_generation_input(
+    db: Session,
+    product: Product,
+    *,
+    sample_size: int = 30,
+    context: dict | None = None,
+) -> GenerationInput:
+    """Đọc mọi thứ lượt sinh cần (mẫu phân tầng + corpus + taxonomy hiện có).
+
+    Không có phản hồi đã ẩn danh → TaxonomyValidationError (route quy 422) —
+    không đốt LLM call để bịa taxonomy không có bằng chứng."""
+    corpus = _unique_corpus(db, product.id)
+    samples, stats = _stratified_samples(db, product.id, limit=sample_size, corpus=corpus)
+    if not samples:
+        raise TaxonomyValidationError(
+            "Chưa có phản hồi nào đã ẩn danh để sinh taxonomy — nhập phản hồi trước rồi mới generate."
+        )
+    for index, sample in enumerate(samples, start=1):
+        sample["id"] = f"s{index}"
+    return GenerationInput(
+        product={"name": product.name, "description": product.description},
+        context={k: v for k, v in (context or {}).items() if v},
+        stats=stats,
+        samples=[{"id": s["id"], **{k: v for k, v in s.items() if k != "id"}} for s in samples],
+        corpus=[
+            {
+                "occurred_at": row.occurred_at.date().isoformat(),
+                "source": row.source,
+                "text": row.feedback_text,
+            }
+            for row in corpus[0]
+        ],
+        existing=get_active_taxonomy_context(db, product.id),
+    )
+
+
+def _clean_label(text: str | None) -> str:
+    return " ".join((text or "").split())
+
+
+def sanitize_roots(roots: list, *, limit: int = MAX_ROOTS) -> list:
+    """Guard lượt CHA: bỏ tên rỗng/trùng (casefold), name_vi rỗng → name, tối đa
+    `limit` cha (giữ thứ tự model trả)."""
+    out: list = []
+    seen: set[str] = set()
+    for root in roots:
+        name = _clean_label(root.name)
+        if not name or _norm_label(name) in seen:
+            continue
+        seen.add(_norm_label(name))
+        out.append(
+            root.model_copy(
+                update={
+                    "name": name,
+                    "name_vi": _clean_label(root.name_vi) or name,
+                    "keywords": [k for k in (_clean_label(k) for k in root.keywords) if k],
+                    "sample_ids": [s.strip() for s in root.sample_ids if s and s.strip()],
+                }
+            )
+        )
+        if len(out) >= limit:
+            break
+    return out
+
+
+def gather_root_evidence(
+    root, *, samples: list[dict], corpus: list[dict], limit: int
+) -> list[str]:
+    """Căn cứ cho lượt CON của một cha: mẫu lượt 1 model đã gán cho cha + phản hồi
+    trong toàn corpus khớp từ khoá (bỏ dấu, casefold, khớp chuỗi con; từ khoá
+    < 3 ký tự bỏ qua), xếp theo số từ khoá khớp (nhiều trước, mới trước khi hoà).
+    Không gọi LLM, không đọc DB. Trả list văn bản đã ẩn danh, không trùng."""
+    picked: list[str] = []
+    seen: set[str] = set()
+
+    def _take(text: str) -> None:
+        key = " ".join(text.split()).casefold()
+        if key and key not in seen and len(picked) < limit:
+            seen.add(key)
+            picked.append(text)
+
+    by_id = {s["id"]: s for s in samples}
+    for sample_id in root.sample_ids:
+        sample = by_id.get(sample_id)
+        if sample is not None:
+            _take(sample["text"])
+
+    terms = {
+        fold_text(term)
+        for term in [*root.keywords, root.name_vi or "", root.name]
+        if len(fold_text(term)) >= _MIN_KEYWORD_LEN
+    }
+    if terms and len(picked) < limit:
+        scored = []
+        for index, row in enumerate(corpus):  # corpus mới → cũ: index nhỏ = mới
+            folded = fold_text(row["text"] or "")
+            hits = sum(1 for term in terms if term in folded)
+            if hits:
+                scored.append((-hits, index, row["text"]))
+        scored.sort()
+        for _, _, text in scored:
+            if len(picked) >= limit:
+                break
+            _take(text)
+    return picked
+
+
+def sanitize_children(
+    children: list,
+    *,
+    parent_name: str,
+    evidence_ids: set[str],
+    taken: set[str],
+) -> list:
+    """Guard lượt CON: bỏ con trùng tên cha / trùng tên đã dùng (`taken` gồm mọi
+    cha + con đã nhận — hàm CẬP NHẬT tập này), bỏ con < CHILD_MIN_EVIDENCE id
+    căn cứ hợp lệ, tối đa MAX_CHILDREN_PER_ROOT. Trả [(child, số căn cứ)]."""
+    out: list = []
+    parent_key = _norm_label(parent_name)
+    for child in children:
+        name = _clean_label(child.name)
+        key = _norm_label(name)
+        if not name or key == parent_key or key in taken:
+            continue
+        valid = {e.strip() for e in child.evidence_ids if e and e.strip() in evidence_ids}
+        if len(valid) < CHILD_MIN_EVIDENCE:
+            continue
+        taken.add(key)
+        out.append(
+            (
+                child.model_copy(
+                    update={
+                        "name": name,
+                        "name_vi": _clean_label(child.name_vi) or name,
+                        "evidence_ids": sorted(valid),
+                    }
+                ),
+                len(valid),
+            )
+        )
+        if len(out) >= MAX_CHILDREN_PER_ROOT:
+            break
+    return out
+
+
+def _children_call(payload: dict) -> TaxonomyChildrenOut:
+    return chat_structured(
+        _CHILDREN_SYSTEM,
+        json.dumps(payload, ensure_ascii=False),
+        TaxonomyChildrenOut,
+        call_type=LlmCallType.taxonomy_generate,
+        prompt_version=PROMPT_VERSION_TAXONOMY,
+    )
+
+
+def generate_from_input(
+    inp: GenerationInput, *, child_sample_size: int | None = None
+) -> tuple[TaxonomyProposalOut, dict]:
+    """Sinh 2 lượt (plan 46): CHA từ mẫu phân tầng → CON cho từng cha từ căn cứ
+    riêng của cha. Chỉ gọi LLM, KHÔNG đụng DB (llm_call_logs do chat_structured
+    tự ghi). Lỗi lượt cha → raise; lỗi lượt con của một cha → cha đó không có
+    con, ghi vào stats, các cha khác vẫn chạy.
+
+    Trả (proposal phẳng parent=name, stats)."""
+    limit = child_sample_size or get_settings().TAXONOMY_CHILD_SAMPLE_SIZE
+    roots_out = chat_structured(
+        _ROOTS_SYSTEM,
+        json.dumps(
+            {
+                "product": inp.product,
+                "context": inp.context,
+                "corpus_stats": inp.stats,
+                "existing_taxonomy": inp.existing,
+                "sample_feedback": inp.samples,
+            },
+            ensure_ascii=False,
+        ),
+        TaxonomyRootsOut,
+        call_type=LlmCallType.taxonomy_generate,
+        prompt_version=PROMPT_VERSION_TAXONOMY,
+    )
+    roots = sanitize_roots(roots_out.roots)
+    if not roots:
+        raise TaxonomyValidationError("AI không trả về chủ đề cha hợp lệ nào — thử lại.")
+
+    existing_keys = {_norm_label(n["name"]) for n in inp.existing}
+    existing_children: dict[str, list[dict]] = {}
+    for node in inp.existing:
+        if node.get("parent"):
+            existing_children.setdefault(_norm_label(node["parent"]), []).append(
+                {"name": node["name"], "name_vi": node.get("name_vi")}
+            )
+    root_names = [r.name for r in roots]
+
+    evidence: dict[str, list[str]] = {
+        r.name: gather_root_evidence(r, samples=inp.samples, corpus=inp.corpus, limit=limit)
+        for r in roots
+    }
+    eligible = [r for r in roots if len(evidence[r.name]) >= ROOT_MIN_EVIDENCE]
+
+    def _payload(root) -> dict:
+        return {
+            "product": {"name": inp.product["name"]},
+            "parent": {
+                "name": root.name,
+                "name_vi": root.name_vi,
+                "description": root.description,
+            },
+            "sibling_roots": [n for n in root_names if n != root.name],
+            "existing_children": existing_children.get(_norm_label(root.name), []),
+            "evidence_feedback": [
+                {"id": f"e{i}", "text": text}
+                for i, text in enumerate(evidence[root.name], start=1)
+            ],
+        }
+
+    raw_children: dict[str, list] = {}
+    child_errors: dict[str, str] = {}
+    if eligible:
+        with ThreadPoolExecutor(max_workers=min(CHILD_WORKERS, len(eligible))) as pool:
+            futures = {pool.submit(_children_call, _payload(r)): r.name for r in eligible}
+            for future, name in futures.items():
+                try:
+                    raw_children[name] = future.result().children
+                except Exception as exc:  # noqa: BLE001 — một cha lỗi không làm hỏng cả cây
+                    child_errors[name] = type(exc).__name__
+                    logger.warning("taxonomy children for %r failed: %s", name, type(exc).__name__)
+
+    taken = {_norm_label(n) for n in root_names}
+    topics: list[ProposedTopic] = []
+    topic_meta: dict[str, dict] = {}
+    children_total = 0
+    for root in roots:
+        topics.append(
+            ProposedTopic(
+                name=root.name, name_vi=root.name_vi, parent=None, description=root.description
+            )
+        )
+        topic_meta[root.name] = {
+            "evidence_count": len(evidence[root.name]),
+            "existing": _norm_label(root.name) in existing_keys,
+        }
+        accepted = sanitize_children(
+            raw_children.get(root.name, []),
+            parent_name=root.name,
+            evidence_ids={f"e{i}" for i in range(1, len(evidence[root.name]) + 1)},
+            taken=taken,
+        )
+        for child, support in accepted:
+            topics.append(
+                ProposedTopic(
+                    name=child.name,
+                    name_vi=child.name_vi,
+                    parent=root.name,
+                    description=child.description,
+                )
+            )
+            topic_meta[child.name] = {
+                "evidence_count": support,
+                "existing": _norm_label(child.name) in existing_keys,
+            }
+            children_total += 1
+
+    stats = {
+        "prompt_version": PROMPT_VERSION_TAXONOMY,
+        "sample_count": len(inp.samples),
+        "corpus": inp.stats,
+        "roots": len(roots),
+        "children": children_total,
+        "llm_calls": 1 + len(eligible),
+        "child_sample_size": limit,
+        "skipped_roots": [r.name for r in roots if r not in eligible],
+        "child_errors": child_errors,
+        "topic_meta": topic_meta,
+    }
+    return TaxonomyProposalOut(topics=topics), stats
+
+
 def generate_proposal(
     db: Session,
     product: Product,
@@ -612,35 +983,18 @@ def generate_proposal(
     sample_size: int = 30,
     context: dict | None = None,
 ) -> tuple[TaxonomyProposalOut, int]:
-    """GPT sinh proposal taxonomy từ sample feedback PHÂN TẦNG (ĐÃ SANITIZE).
+    """GPT sinh proposal taxonomy 2 lượt cha → con (plan 46) từ phản hồi ĐÃ
+    SANITIZE. Bản đồng bộ cho `POST /generate`; job nền dùng
+    `collect_generation_input` + `generate_from_input` để không giữ session.
 
     ⚠️ PII boundary: chỉ `feedback_text` (đã qua presidio) được đưa vào prompt —
     `raw_content` KHÔNG BAO GIỜ. Proposal STATELESS — không đụng DB tới khi
-    human gọi apply. Product chưa có feedback nào → TaxonomyValidationError
-    (route quy 422) — không đốt LLM call để bịa taxonomy không có bằng chứng.
+    human gọi apply. Product chưa có feedback nào → TaxonomyValidationError.
 
     Trả (proposal, sample_count)."""
-    samples, stats = _stratified_samples(db, product.id, limit=sample_size)
-    if not samples:
-        raise TaxonomyValidationError(
-            "Chưa có phản hồi nào đã ẩn danh để sinh taxonomy — nhập phản hồi trước rồi mới generate."
-        )
-    existing = get_active_taxonomy_context(db, product.id)
-    payload = {
-        "product": {"name": product.name, "description": product.description},
-        "context": context or {},
-        "corpus_stats": stats,
-        "existing_taxonomy": existing,
-        "sample_feedback": samples,
-    }
-    proposal = chat_structured(
-        _GENERATE_SYSTEM,
-        json.dumps(payload, ensure_ascii=False),
-        TaxonomyProposalOut,
-        call_type=LlmCallType.taxonomy_generate,
-        prompt_version=PROMPT_VERSION_TAXONOMY,
-    )
-    return proposal, len(samples)
+    inp = collect_generation_input(db, product, sample_size=sample_size, context=context)
+    proposal, _ = generate_from_input(inp)
+    return proposal, len(inp.samples)
 
 
 def apply_proposal(

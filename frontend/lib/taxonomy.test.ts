@@ -4,9 +4,11 @@ import {
   displaySlug,
   groupProposalTree,
   groupTaxonomyTree,
+  proposalShape,
   selectedProposalPayload,
+  taxonomyJobPhase,
 } from "./taxonomy";
-import type { ProposedTopic, TaxonomyNode } from "./types";
+import type { ProposedTopic, TaxonomyJob, TaxonomyNode } from "./types";
 
 const node = (overrides: Partial<TaxonomyNode>): TaxonomyNode => ({
   id: "id",
@@ -107,5 +109,46 @@ describe("displaySlug", () => {
       "payment.payment_failure",
     );
     expect(displaySlug(null)).toBe("—");
+  });
+});
+
+const job = (overrides: Partial<TaxonomyJob>): TaxonomyJob => ({
+  id: "j",
+  product_id: "p",
+  import_id: null,
+  trigger: "import",
+  status: "completed",
+  review_status: null,
+  sample_size: 30,
+  proposal: { topics: [{ name: "A", parent: null }] },
+  stats: null,
+  error: null,
+  created_at: "2026-12-03",
+  completed_at: "2026-12-03",
+  ...overrides,
+});
+
+describe("taxonomyJobPhase", () => {
+  it("phân loại trạng thái job cho importer / trang Chủ đề", () => {
+    expect(taxonomyJobPhase(null)).toBeNull();
+    expect(taxonomyJobPhase(job({ status: "running", proposal: null }))).toBe("running");
+    expect(taxonomyJobPhase(job({}))).toBe("review");
+    expect(taxonomyJobPhase(job({ review_status: "applied" }))).toBe("applied");
+    expect(taxonomyJobPhase(job({ review_status: "superseded" }))).toBe("closed");
+    expect(taxonomyJobPhase(job({ status: "failed", proposal: null }))).toBe("failed");
+    expect(taxonomyJobPhase(job({ status: "failed", review_status: "dismissed" }))).toBe("closed");
+  });
+});
+
+describe("proposalShape", () => {
+  it("đếm cha và con; parent lạ tính là cha", () => {
+    expect(
+      proposalShape([
+        { name: "Sync", parent: null },
+        { name: "Note Sync", parent: "Sync" },
+        { name: "Photo Sync", parent: "Sync" },
+        { name: "Orphan", parent: "Ghost" },
+      ]),
+    ).toEqual({ roots: 2, children: 2 });
   });
 });

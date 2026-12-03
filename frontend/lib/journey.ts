@@ -23,6 +23,8 @@ export type NextKind =
   | "import-first"
   | "classifying"
   | "build-topics"
+  | "drafting-topics"
+  | "review-topics"
   | "classify"
   | "reclassify"
   | "review-finding"
@@ -63,6 +65,8 @@ export type JourneyInput = {
   topicCount: number | null;
   /** Feedback đã phân loại nhưng mang nhãn UNCATEGORIZED. */
   uncategorizedCount: number;
+  /** Plan 46: job AI sinh cây chủ đề — đang chạy / bản nháp chờ duyệt / không có. */
+  taxonomyDraft?: "running" | "review" | null;
 };
 
 export type Journey = {
@@ -121,10 +125,19 @@ function nextAction(input: JourneyInput): NextAction {
     };
   }
 
+  // Plan 46: import xong AI tự sinh cây chủ đề — bản nháp chờ duyệt thì duyệt
+  // trước khi phân loại (phân loại dùng bộ chủ đề đang áp dụng).
+  if (input.taxonomyDraft === "review") {
+    return { step: "classify", kind: "review-topics", href: "/taxonomy", waiting: false };
+  }
+
   // Chưa có bộ chủ đề thì AI chỉ gắn được UNCATEGORIZED — tạo chủ đề trước.
   const allUncategorized =
     input.analyzedCount > 0 && input.uncategorizedCount >= input.analyzedCount;
   if (input.topicCount === 0 && (input.analyzedCount === 0 || allUncategorized)) {
+    if (input.taxonomyDraft === "running") {
+      return { step: "classify", kind: "drafting-topics", href: "/taxonomy", waiting: true };
+    }
     return { step: "classify", kind: "build-topics", href: "/taxonomy?generate=1", waiting: false };
   }
 

@@ -37,5 +37,6 @@ from app.models import (  # noqa: E402,F401
     product,
     product_schema,
     taxonomy,
+    taxonomy_job,
     user,
 )

@@ -195,10 +195,14 @@ class TaxonomyGenerateOut(BaseModel):
 
 
 class TaxonomyApplyIn(BaseModel):
-    """POST /api/taxonomies/apply — human duyệt (có thể đã sửa) proposal."""
+    """POST /api/taxonomies/apply — human duyệt (có thể đã sửa) proposal.
+
+    `job_id` (plan 46): bản nháp đến từ job nền nào → đánh dấu job `applied`
+    để bản nháp không hiện lại."""
 
     product_id: UUID
     proposal: TaxonomyProposalOut
+    job_id: UUID | None = None
 
 
 class TaxonomyApplyOut(BaseModel):
@@ -290,6 +294,122 @@ if _proposal_schema_keys != _proposal_model_keys:  # pragma: no cover — drift 
         f"taxonomy proposal drift: schema={sorted(_proposal_schema_keys)} "
         f"vs model={sorted(_proposal_model_keys)}"
     )
+
+
+# ---------------------------------------------------------------------------
+# Sinh 2 lượt cha → con (plan 46). Hai schema riêng cho hai lượt LLM; kết quả
+# được CODE ghép lại thành TaxonomyProposalOut phẳng (hợp đồng /apply không đổi).
+# ---------------------------------------------------------------------------
+
+class RootTopic(BaseModel):
+    """Một chủ đề CHA ở lượt 1."""
+
+    name: str = Field(min_length=1, max_length=100)
+    name_vi: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
+    # Từ khoá VI/EN đặc trưng — code dùng để gom thêm phản hồi làm căn cứ lượt 2.
+    keywords: list[str] = Field(default_factory=list, max_length=16)
+    # id mẫu (s1, s2…) thuộc về chủ đề cha này trong lượt 1.
+    sample_ids: list[str] = Field(default_factory=list, max_length=60)
+
+
+class TaxonomyRootsOut(BaseModel):
+    roots: list[RootTopic] = Field(min_length=1, max_length=10)
+
+    @classmethod
+    def strict_json_schema(cls) -> dict:
+        item = {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "name_vi": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                "description": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                "keywords": {"type": "array", "items": {"type": "string"}},
+                "sample_ids": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["name", "name_vi", "description", "keywords", "sample_ids"],
+            "additionalProperties": False,
+        }
+        return {
+            "type": "object",
+            "properties": {"roots": {"type": "array", "items": item}},
+            "required": ["roots"],
+            "additionalProperties": False,
+        }
+
+
+class ChildTopic(BaseModel):
+    """Một chủ đề CON của một cha ở lượt 2."""
+
+    name: str = Field(min_length=1, max_length=100)
+    name_vi: str | None = Field(default=None, max_length=100)
+    description: str | None = Field(default=None, max_length=300)
+    # id phản hồi căn cứ (e1, e2…) trong danh sách đưa cho lượt 2.
+    evidence_ids: list[str] = Field(default_factory=list, max_length=60)
+
+
+class TaxonomyChildrenOut(BaseModel):
+    children: list[ChildTopic] = Field(default_factory=list, max_length=10)
+
+    @classmethod
+    def strict_json_schema(cls) -> dict:
+        item = {
+            "type": "object",
+            "properties": {
+                "name": {"type": "string"},
+                "name_vi": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                "description": {"anyOf": [{"type": "string"}, {"type": "null"}]},
+                "evidence_ids": {"type": "array", "items": {"type": "string"}},
+            },
+            "required": ["name", "name_vi", "description", "evidence_ids"],
+            "additionalProperties": False,
+        }
+        return {
+            "type": "object",
+            "properties": {"children": {"type": "array", "items": item}},
+            "required": ["children"],
+            "additionalProperties": False,
+        }
+
+
+for _model in (TaxonomyRootsOut, TaxonomyChildrenOut):  # drift guard (plan 46)
+    _item_props = set(
+        next(iter(_model.strict_json_schema()["properties"].values()))["items"]["properties"]
+    )
+    _field_model = RootTopic if _model is TaxonomyRootsOut else ChildTopic
+    if _item_props != set(_field_model.model_fields):  # pragma: no cover
+        raise RuntimeError(f"{_model.__name__} strict schema drift")
+
+
+# ---------------------------------------------------------------------------
+# Job sinh đề xuất chạy nền (plan 46)
+# ---------------------------------------------------------------------------
+
+class TaxonomyJobStartIn(BaseModel):
+    """POST /api/taxonomies/jobs — người bấm sinh đề xuất (chạy nền)."""
+
+    product_id: UUID
+    sample_size: int = Field(default=30, ge=1, le=50)
+    product_type: str | None = Field(default=None, max_length=200)
+    use_case: str | None = Field(default=None, max_length=500)
+    persona: str | None = Field(default=None, max_length=300)
+
+
+class TaxonomyJobOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    product_id: UUID
+    import_id: UUID | None
+    trigger: str
+    status: str
+    review_status: str | None
+    sample_size: int
+    proposal: TaxonomyProposalOut | None
+    stats: dict | None
+    error: str | None
+    created_at: datetime
+    completed_at: datetime | None
 
 
 class TaxonomyNodeCreateIn(BaseModel):

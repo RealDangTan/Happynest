@@ -33,6 +33,10 @@ function copyFor(next: NextAction, t: Dictionary["journey"]["next"]) {
       };
     case "build-topics":
       return t.buildTopics;
+    case "drafting-topics":
+      return t.draftingTopics;
+    case "review-topics":
+      return t.reviewTopics;
     case "classify":
       return { ...t.classify, title: t.classify.title(next.count ?? 0) };
     case "reclassify":

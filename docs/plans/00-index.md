@@ -1,1 +1,2 @@
 ﻿| [45-sidebar-graph-trace.md](45-sidebar-graph-trace.md) | Xong, chưa commit | Tab Trace ở sidebar: sơ đồ graph UNDERSTAND realtime từ checkpoint, node đang chạy, vòng lặp, thời gian từng bước. |
+| [46-taxonomy-auto-nested.md](46-taxonomy-auto-nested.md) | Đang làm | Taxonomy tự sinh đề xuất nền sau import (bảng `taxonomy_jobs`, chống chạy trùng) + sinh 2 lượt: chủ đề cha từ mẫu phân tầng, rồi chủ đề con cho từng cha từ căn cứ riêng. |

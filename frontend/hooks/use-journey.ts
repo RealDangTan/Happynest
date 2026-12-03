@@ -11,7 +11,8 @@ import type {
 } from "@/lib/types";
 import { useActions } from "@/hooks/use-actions";
 import { useProduct } from "@/hooks/use-product";
-import { useTaxonomy } from "@/hooks/use-taxonomy";
+import { useTaxonomy, useTaxonomyJob } from "@/hooks/use-taxonomy";
+import { taxonomyJobPhase } from "@/lib/taxonomy";
 
 const ACTIVE_IMPORT = new Set(["profile_ready", "mapping_generating", "mapping_review", "importing"]);
 
@@ -89,6 +90,9 @@ export function useJourney(): { journey: Journey | null; ready: boolean } {
     placeholderData: (previous) => previous,
   });
   const taxonomy = useTaxonomy(productId);
+  const taxonomyJob = useTaxonomyJob(productId);
+  const jobPhase = taxonomyJobPhase(taxonomyJob.data);
+  const taxonomyDraft = jobPhase === "running" || jobPhase === "review" ? jobPhase : null;
 
   const insights = useQuery({
     queryKey: ["insights", "journey", productId],
@@ -137,6 +141,7 @@ export function useJourney(): { journey: Journey | null; ready: boolean } {
         ? taxonomy.data.items.filter((n) => n.status === "active").length
         : null,
       uncategorizedCount: uncategorized.data?.total ?? 0,
+      taxonomyDraft,
       actions:
         latestApproved && actionItems
           ? {
@@ -161,6 +166,7 @@ export function useJourney(): { journey: Journey | null; ready: boolean } {
     insights.data,
     latestApproved,
     taxonomy.data,
+    taxonomyDraft,
     uncategorized.data,
   ]);
 

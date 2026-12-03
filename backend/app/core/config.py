@@ -131,6 +131,15 @@ class Settings(BaseSettings):
     ANALYSIS_BATCH_SIZE: int = 10
     ANALYSIS_WORKERS: int = Field(default=3, ge=1, le=4)
 
+    # --- Taxonomy (plan 46): tự sinh đề xuất nền sau import + sinh 2 lượt ---
+    #: Import xong (≥1 dòng) → tự tạo job sinh đề xuất taxonomy (bản nháp, người
+    #: vẫn phải bấm Áp dụng). Test suite tắt qua env để không gọi LLM thật.
+    TAXONOMY_AUTO_GENERATE_AFTER_IMPORT: bool = True
+    #: Số phản hồi tối đa làm căn cứ khi sinh chủ đề con cho MỘT chủ đề cha.
+    TAXONOMY_CHILD_SAMPLE_SIZE: int = Field(default=25, ge=5, le=60)
+    #: Job `running` quá mốc này coi là treo (server chết giữa chừng) → failed.
+    TAXONOMY_JOB_STALE_MINUTES: int = Field(default=15, ge=1)
+
     # --- Closed-loop impact (Phase 20): cửa sổ đo trước/sau mốc ticket draft ---
     IMPACT_WINDOW_DAYS: int = 7
 

@@ -17,8 +17,12 @@ from app.models.feedback import Feedback
 from app.models.product import Product
 from app.models.taxonomy import Taxonomy
 from app.schemas.taxonomy import (
+    ChildTopic,
     ProposedTopic,
+    RootTopic,
+    TaxonomyChildrenOut,
     TaxonomyProposalOut,
+    TaxonomyRootsOut,
     strict_taxonomy_proposal_schema,
 )
 from app.services import taxonomy_service
@@ -69,17 +73,36 @@ def test_slugify_vietnamese() -> None:
     assert taxonomy_service.slugify("  AI Quality!  ") == "ai_quality"
 
 
-def test_generate_proposal_prompt_uses_sanitized_only(gen_env, monkeypatch) -> None:
-    captured: dict = {}
+def _fake_two_pass(captured: dict):
+    """Plan 46: generate gọi 2 lượt — CHA (TaxonomyRootsOut) rồi CON cho từng
+    cha đủ căn cứ (TaxonomyChildrenOut). Fake trả theo schema, ghi payload."""
 
     def _fake_chat(system, user, schema, **kwargs):
-        captured["system"] = system
-        captured["user"] = user
+        captured.setdefault(schema.__name__, user)
         captured["kwargs"] = kwargs
-        assert schema is TaxonomyProposalOut
-        return _FIXTURE_PROPOSAL
+        if schema is TaxonomyRootsOut:
+            return TaxonomyRootsOut(
+                roots=[
+                    RootTopic(
+                        name="Payment",
+                        name_vi="Thanh toán",
+                        description="mọi vấn đề thanh toán",
+                        keywords=["bao loi", "crash"],
+                        sample_ids=["s1"],
+                    )
+                ]
+            )
+        assert schema is TaxonomyChildrenOut
+        return TaxonomyChildrenOut(
+            children=[ChildTopic(name="Payment failure", evidence_ids=["e1", "e2"])]
+        )
 
-    monkeypatch.setattr(taxonomy_service, "chat_structured", _fake_chat)
+    return _fake_chat
+
+
+def test_generate_proposal_prompt_uses_sanitized_only(gen_env, monkeypatch) -> None:
+    captured: dict = {}
+    monkeypatch.setattr(taxonomy_service, "chat_structured", _fake_two_pass(captured))
     now = datetime.now(timezone.utc)
     with SessionLocal() as db:
         db.add(
@@ -98,10 +121,12 @@ def test_generate_proposal_prompt_uses_sanitized_only(gen_env, monkeypatch) -> N
         product = db.get(Product, gen_env.id)
         proposal, sample_count = taxonomy_service.generate_proposal(db, product)
 
-    assert proposal == _FIXTURE_PROPOSAL
+    # 1 phản hồi < 3 căn cứ → không gọi lượt con, cây chỉ có cha.
+    assert [(t.name, t.parent) for t in proposal.topics] == [("Payment", None)]
+    assert "TaxonomyChildrenOut" not in captured
     assert sample_count == 1
-    assert "lien he <PHONE> de bao loi" in captured["user"]
-    assert "0900999888" not in captured["user"]
+    assert "lien he <PHONE> de bao loi" in captured["TaxonomyRootsOut"]
+    assert "0900999888" not in captured["TaxonomyRootsOut"]
     assert captured["kwargs"]["call_type"].value == "taxonomy_generate"
     assert captured["kwargs"]["prompt_version"] == taxonomy_service.PROMPT_VERSION_TAXONOMY
 
@@ -112,12 +137,7 @@ def test_generate_proposal_stratifies_across_time_and_dedupes(gen_env, monkeypat
     import json
 
     captured: dict = {}
-
-    def _fake_chat(system, user, schema, **kwargs):
-        captured["user"] = user
-        return _FIXTURE_PROPOSAL
-
-    monkeypatch.setattr(taxonomy_service, "chat_structured", _fake_chat)
+    monkeypatch.setattr(taxonomy_service, "chat_structured", _fake_two_pass(captured))
 
     now = datetime.now(timezone.utc)
     old = now - timedelta(days=120)
@@ -160,10 +180,18 @@ def test_generate_proposal_stratifies_across_time_and_dedupes(gen_env, monkeypat
             db, product, sample_size=6
         )
 
-    payload = json.loads(captured["user"])
+    payload = json.loads(captured["TaxonomyRootsOut"])
     samples = payload["sample_feedback"]
     stats = payload["corpus_stats"]
     assert sample_count == 6
+    assert [s["id"] for s in samples] == [f"s{i}" for i in range(1, 7)]
+    # Lượt con: "crash" khớp 3 phản hồi cũ ngoài mẫu → đủ căn cứ, có con thật.
+    children_payload = json.loads(captured["TaxonomyChildrenOut"])
+    assert children_payload["parent"]["name"] == "Payment"
+    assert any(
+        "crash khi mo file" in e["text"] for e in children_payload["evidence_feedback"]
+    )
+    assert ("Payment failure", "Payment") in [(t.name, t.parent) for t in proposal.topics]
     # round-robin bucket: sample đầu tiên của mỗi bucket là feedback CŨ
     # (bucket oldest được duyệt trước) — không bị wave mới nuốt hết mẫu.
     assert any("crash khi mo file" in s["text"] for s in samples)

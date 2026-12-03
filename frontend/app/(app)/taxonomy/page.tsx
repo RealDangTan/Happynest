@@ -85,18 +85,27 @@ import {
   useApplyRecommendations,
   useCreateTaxonomyNode,
   useDeleteTaxonomyNode,
-  useGenerateProposal,
+  useDismissTaxonomyJob,
   useRecommendTopics,
   useReEnrichUncategorized,
+  useStartTaxonomyJob,
   useTaxonomy,
+  useTaxonomyJob,
   useUpdateTaxonomyNode,
 } from "@/hooks/use-taxonomy"
 import {
   groupProposalTree,
   groupTaxonomyTree,
+  proposalShape,
   selectedProposalPayload,
+  taxonomyJobPhase,
 } from "@/lib/taxonomy"
-import type { ProposedTopic, TaxonomyNode, TopicRecommendation } from "@/lib/types"
+import type {
+  ProposedTopic,
+  TaxonomyJob,
+  TaxonomyNode,
+  TopicRecommendation,
+} from "@/lib/types"
 import { ApiError } from "@/lib/api"
 import { useT } from "@/lib/i18n"
 import { cn } from "@/lib/utils"
@@ -123,28 +132,42 @@ export default function TaxonomyPage() {
   // ?generate=1 từ lộ trình: mở sẵn hộp xác nhận sinh đề xuất (vẫn cần bấm
   // xác nhận trước khi gọi AI). Áp intent trong render, gỡ param bằng effect.
   const generateIntent = useSearchParams().get("generate") === "1"
-  const [confirmGenerate, setConfirmGenerate] = useState(generateIntent)
+  const [confirmGenerate, setConfirmGenerate] = useState(false)
+  const [pendingIntent, setPendingIntent] = useState(generateIntent)
   const [seenIntent, setSeenIntent] = useState(generateIntent)
   if (generateIntent !== seenIntent) {
     setSeenIntent(generateIntent)
-    if (generateIntent) setConfirmGenerate(true)
+    if (generateIntent) setPendingIntent(true)
   }
   useEffect(() => {
     if (generateIntent) router.replace("/taxonomy", { scroll: false })
   }, [generateIntent, router])
   const taxonomy = useTaxonomy(productId)
-  const generate = useGenerateProposal()
+  const startJob = useStartTaxonomyJob(productId)
+  const dismissJob = useDismissTaxonomyJob(productId)
   const applyProposal = useApplyProposal(productId)
   const recommend = useRecommendTopics()
   const applyRecommendations = useApplyRecommendations(productId)
   const reEnrich = useReEnrichUncategorized()
 
-  // Proposal đang review (stateless từ BE — FE giữ draft cho human duyệt).
+  // Plan 46: đề xuất sinh trong job nền (tự chạy sau import hoặc người bấm) —
+  // bản nháp lưu ở BE; FE nạp vào state để người sửa/chọn trước khi áp dụng.
+  const jobQuery = useTaxonomyJob(productId)
+  const job = jobQuery.data ?? null
+  const jobPhase = taxonomyJobPhase(job)
+  const jobRunning = jobPhase === "running"
   const [proposal, setProposal] = useState<ProposedTopic[] | null>(null)
-  const [proposalMeta, setProposalMeta] = useState<{
-    sampleCount: number
-    model: string
-  } | null>(null)
+  const [draftJob, setDraftJob] = useState<TaxonomyJob | null>(null)
+  if (jobPhase === "review" && job && job.id !== draftJob?.id) {
+    setDraftJob(job)
+    setProposal((job.proposal?.topics ?? []).map((t) => ({ ...t, selected: true })))
+  }
+  // Intent ?generate=1 từ lộ trình chỉ mở hộp xác nhận khi đã biết trạng thái
+  // job và chưa có lượt nào đang chạy / bản nháp chờ duyệt (tránh sinh trùng).
+  if (pendingIntent && jobQuery.isFetched) {
+    setPendingIntent(false)
+    if (jobPhase !== "running" && jobPhase !== "review") setConfirmGenerate(true)
+  }
   const [generateOpen, setGenerateOpen] = useState(false)
   const [form, setForm] = useState({
     product_type: "",
@@ -257,26 +280,18 @@ export default function TaxonomyPage() {
 
   function onGenerate() {
     if (!productId) return
-    generate.mutate(
+    startJob.mutate(
       {
-        product_id: productId,
         sample_size: form.sample_size,
         product_type: form.product_type || null,
         use_case: form.use_case || null,
         persona: form.persona || null,
       },
       {
-        onSuccess: (res) => {
+        onSuccess: () => {
           setGenerateOpen(false)
-          setProposal(
-            res.proposal.topics.map((t) => ({ ...t, selected: true }))
-          )
-          setProposalMeta({
-            sampleCount: res.sample_count,
-            model: "GPT",
-          })
-          toast.success(
-            `Đã sinh ${res.proposal.topics.length} chủ đề đề xuất từ ${res.sample_count} mẫu phản hồi.`
+          toast.info(
+            "AI đang sinh cây chủ đề ở chế độ nền — có thể rời trang, bản nháp được lưu lại."
           )
         },
         onError: (err) =>
@@ -289,14 +304,25 @@ export default function TaxonomyPage() {
     )
   }
 
+  function clearDraft() {
+    setProposal(null)
+  }
+
+  function onDismissProposal() {
+    if (draftJob) dismissJob.mutate(draftJob.id)
+    clearDraft()
+  }
+
   function onApplyProposal() {
     if (!proposal) return
     applyProposal.mutate(
-      { topics: selectedProposalPayload(proposal) },
+      {
+        proposal: { topics: selectedProposalPayload(proposal) },
+        jobId: draftJob?.id ?? null,
+      },
       {
         onSuccess: (res) => {
-          setProposal(null)
-          setProposalMeta(null)
+          clearDraft()
           toast.success(
             `Đã áp dụng ${res.created.length} chủ đề — Taxonomy v${res.taxonomy_version}.`
           )
@@ -387,10 +413,14 @@ export default function TaxonomyPage() {
   }
 
   const busy =
-    generate.isPending ||
+    startJob.isPending ||
     applyProposal.isPending ||
     recommend.isPending ||
     applyRecommendations.isPending
+  // Mỗi sản phẩm chỉ một lượt sinh chạy cùng lúc (BE trả 409) — khoá nút sinh.
+  const generateLocked = busy || jobRunning
+  const shape = proposal ? proposalShape(proposal) : null
+  const topicMeta = draftJob?.stats?.topic_meta ?? {}
 
   return (
     <div className="flex flex-col gap-6">
@@ -401,10 +431,13 @@ export default function TaxonomyPage() {
         title={t.nav.items.taxonomy}
         description="Bộ nhãn chủ đề cho việc phân loại phản hồi. AI chỉ đề xuất — bạn là người duyệt và áp dụng."
         actions={
-          <AlertDialog open={confirmGenerate} onOpenChange={setConfirmGenerate}>
+          <AlertDialog
+            open={confirmGenerate && !jobRunning}
+            onOpenChange={setConfirmGenerate}
+          >
             <AlertDialogTrigger asChild>
-              <Button disabled={!productId || busy}>
-                {generate.isPending ? (
+              <Button disabled={!productId || generateLocked}>
+                {startJob.isPending || jobRunning ? (
                   <Loader2 data-icon="inline-start" className="animate-spin" />
                 ) : (
                   <Sparkles data-icon="inline-start" />
@@ -423,10 +456,11 @@ export default function TaxonomyPage() {
                   <span className="font-medium text-foreground">
                     {product?.name}
                   </span>{" "}
-                  và gọi GPT để đề xuất cây chủ đề — tốn một lần gọi AI nhỏ. Mẫu
-                  được lấy phân tầng theo thời gian và gộp trùng lặp nên không
-                  lệch về giai đoạn gần đây. Đề xuất chỉ là bản nháp, chưa đổi gì
-                  tới taxonomy hiện có.
+                  để chọn chủ đề cha, rồi đọc thêm phản hồi của từng chủ đề cha để
+                  chia chủ đề con — khoảng 1 + số chủ đề cha lượt gọi AI, chạy nền.
+                  Mẫu lấy phân tầng theo thời gian và gộp trùng lặp nên không lệch
+                  về giai đoạn gần đây. Đề xuất chỉ là bản nháp, chưa đổi gì tới
+                  taxonomy hiện có.
                 </AlertDialogDescription>
               </AlertDialogHeader>
               <AlertDialogFooter>
@@ -442,17 +476,74 @@ export default function TaxonomyPage() {
 
       <div className="grid gap-8 lg:grid-cols-[1fr_320px]">
         <div className="flex min-w-0 flex-col gap-6">
+          {/* ------------------------------------------- job đang chạy / lỗi */}
+          {jobRunning && job ? (
+            <Card className="animate-in fade-in" aria-live="polite">
+              <CardHeader>
+                <CardTitle className="flex items-center gap-2">
+                  <Loader2 className="size-4 animate-spin" />
+                  AI đang sinh cây chủ đề…
+                </CardTitle>
+                <CardDescription>
+                  {job.trigger === "import"
+                    ? "Tự chạy sau khi nhập file. "
+                    : ""}
+                  Lượt 1 chọn chủ đề cha từ {job.sample_size} mẫu phản hồi; lượt
+                  2 đọc thêm phản hồi của từng chủ đề cha để chia chủ đề con. Có
+                  thể rời trang — bản nháp được lưu và hiện ở đây khi xong.
+                </CardDescription>
+                <CardAction>
+                  <Badge variant="secondary">đang chạy</Badge>
+                </CardAction>
+              </CardHeader>
+            </Card>
+          ) : null}
+          {jobPhase === "failed" && job ? (
+            <Card className="animate-in fade-in border-destructive/40">
+              <CardHeader>
+                <CardTitle>Lượt sinh đề xuất gần nhất bị lỗi</CardTitle>
+                <CardDescription className="break-words">
+                  {job.error ?? "Không rõ lỗi."}
+                </CardDescription>
+              </CardHeader>
+              <CardFooter className="justify-end gap-2">
+                <Button
+                  variant="ghost"
+                  disabled={dismissJob.isPending}
+                  onClick={() => dismissJob.mutate(job.id)}
+                >
+                  Ẩn
+                </Button>
+                <Button
+                  disabled={generateLocked}
+                  onClick={() => setConfirmGenerate(true)}
+                >
+                  <Sparkles data-icon="inline-start" />
+                  Thử lại
+                </Button>
+              </CardFooter>
+            </Card>
+          ) : null}
+
           {/* ---------------------------------------------- proposal review */}
           {proposal ? (
             <Card className="animate-in fade-in">
               <CardHeader>
-                <CardTitle>Đề xuất từ AI — {proposal.length} chủ đề</CardTitle>
+                <CardTitle>
+                  Đề xuất từ AI — {shape?.roots ?? 0} chủ đề cha ·{" "}
+                  {shape?.children ?? 0} chủ đề con
+                </CardTitle>
                 <CardDescription>
-                  Đọc {proposalMeta?.sampleCount ?? 0} mẫu phản hồi. Bỏ chọn
-                  hoặc sửa tên ngay tại chỗ — parent bị bỏ thì con tự nâng lên
-                  gốc.
+                  Chọn chủ đề cha từ{" "}
+                  {draftJob?.stats?.sample_count ?? draftJob?.sample_size ?? 0}{" "}
+                  mẫu phản hồi, rồi đọc thêm phản hồi của từng cha để chia chủ đề
+                  con. Bỏ chọn hoặc sửa tên ngay tại chỗ — cha bị bỏ thì con tự
+                  nâng lên gốc; chủ đề “đã có” được giữ nguyên khi áp dụng.
                 </CardDescription>
-                <CardAction>
+                <CardAction className="flex flex-wrap justify-end gap-1">
+                  {draftJob?.trigger === "import" ? (
+                    <Badge variant="outline">tự chạy sau nhập file</Badge>
+                  ) : null}
                   <Badge variant="secondary">bản nháp</Badge>
                 </CardAction>
                 {/* Duyệt đề xuất theo lô (mẫu Searchable): chọn/bỏ cả nhóm
@@ -494,6 +585,8 @@ export default function TaxonomyPage() {
                       <ProposalRow
                         topic={root}
                         depth={0}
+                        meta={topicMeta[root.name]}
+                        childCount={children.length}
                         onToggle={(selected) =>
                           setProposal((prev) =>
                             (prev ?? []).map((t) =>
@@ -521,6 +614,7 @@ export default function TaxonomyPage() {
                               key={`child-${rootIdx}-${childIdx}-${child.name}`}
                               topic={child}
                               depth={1}
+                              meta={topicMeta[child.name]}
                               onToggle={(selected) =>
                                 setProposal((prev) =>
                                   (prev ?? []).map((t) =>
@@ -551,10 +645,8 @@ export default function TaxonomyPage() {
               <CardFooter className="sticky bottom-0 z-10 justify-end gap-2 rounded-b-xl border-t bg-card/95 backdrop-blur">
                 <Button
                   variant="ghost"
-                  onClick={() => {
-                    setProposal(null)
-                    setProposalMeta(null)
-                  }}
+                  disabled={dismissJob.isPending}
+                  onClick={onDismissProposal}
                 >
                   Bỏ bản nháp
                 </Button>
@@ -660,7 +752,7 @@ export default function TaxonomyPage() {
                   {productId ? (
                     <EmptyContent className="flex-row flex-wrap justify-center">
                       <Button
-                        disabled={busy}
+                        disabled={generateLocked}
                         onClick={() => setConfirmGenerate(true)}
                       >
                         <Sparkles data-icon="inline-start" />
@@ -958,8 +1050,8 @@ export default function TaxonomyPage() {
             </Button>
             <AlertDialog>
               <AlertDialogTrigger asChild>
-                <Button disabled={generate.isPending || !productId}>
-                  {generate.isPending ? (
+                <Button disabled={generateLocked || !productId}>
+                  {startJob.isPending ? (
                     <Loader2
                       data-icon="inline-start"
                       className="animate-spin"
@@ -978,8 +1070,8 @@ export default function TaxonomyPage() {
                     <span className="font-medium text-foreground">
                       {product?.name}
                     </span>{" "}
-                    và gọi GPT — tốn một lần gọi AI nhỏ. Kết quả là bản nháp,
-                    bạn duyệt xong mới áp dụng.
+                    và gọi GPT hai lượt (chủ đề cha, rồi chủ đề con cho từng cha)
+                    ở chế độ nền. Kết quả là bản nháp, bạn duyệt xong mới áp dụng.
                   </AlertDialogDescription>
                 </AlertDialogHeader>
                 <AlertDialogFooter>
@@ -1238,12 +1330,17 @@ export default function TaxonomyPage() {
 function ProposalRow({
   topic,
   depth,
+  meta,
+  childCount = 0,
   onToggle,
   onRename,
   onRenameVi,
 }: {
   topic: ProposedTopic
   depth: number
+  /** Plan 46: số phản hồi căn cứ + node đã có trong taxonomy (từ job.stats). */
+  meta?: { evidence_count: number; existing: boolean }
+  childCount?: number
   onToggle: (selected: boolean) => void
   onRename: (name: string) => void
   onRenameVi: (name_vi: string) => void
@@ -1280,6 +1377,21 @@ function ProposalRow({
           </span>
         ) : null}
       </div>
+      {meta || (depth === 0 && childCount > 0) ? (
+        <div className="flex shrink-0 flex-col items-end gap-1">
+          {meta?.existing ? <Badge variant="outline">đã có</Badge> : null}
+          {meta ? (
+            <span className="font-mono text-xs text-muted-foreground">
+              {meta.evidence_count} phản hồi
+            </span>
+          ) : null}
+          {depth === 0 && childCount > 0 ? (
+            <span className="text-xs text-muted-foreground">
+              {childCount} chủ đề con
+            </span>
+          ) : null}
+        </div>
+      ) : null}
     </div>
   )
 }

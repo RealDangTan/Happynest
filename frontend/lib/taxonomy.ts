@@ -1,4 +1,27 @@
-import type { ProposedTopic, TaxonomyNode } from "./types";
+import type { ProposedTopic, TaxonomyJob, TaxonomyNode } from "./types";
+
+/** Plan 46 — trạng thái hiển thị của job sinh đề xuất:
+ * running (đang sinh) · review (bản nháp chờ duyệt) · failed (lỗi chưa ẩn) ·
+ * applied (đã áp dụng) · closed (đã bỏ / bị thay / lỗi đã ẩn). */
+export type TaxonomyJobPhase = "running" | "review" | "failed" | "applied" | "closed";
+
+export function taxonomyJobPhase(
+  job: TaxonomyJob | null | undefined,
+): TaxonomyJobPhase | null {
+  if (!job) return null;
+  if (job.status === "running") return "running";
+  if (job.status === "failed") return job.review_status ? "closed" : "failed";
+  if (job.review_status === "applied") return "applied";
+  if (job.review_status === null && job.proposal?.topics.length) return "review";
+  return "closed";
+}
+
+/** Số chủ đề cha / con của một proposal phẳng (con = parent trỏ tới topic có trong list). */
+export function proposalShape(topics: ProposedTopic[]): { roots: number; children: number } {
+  const names = new Set(topics.map((t) => t.name));
+  const children = topics.filter((t) => t.parent && names.has(t.parent)).length;
+  return { roots: topics.length - children, children };
+}
 
 /** Proposal phẳng (parent = NAME) → cây hiển thị; parent trốn tránh (không có
  * trong list) được thăng cấp root thay vì mất node. Thứ tự: giữ nguyên thứ tự

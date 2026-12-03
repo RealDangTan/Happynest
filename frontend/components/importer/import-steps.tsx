@@ -65,6 +65,7 @@ import {
   useImportPreview,
   useProposeMapping,
 } from "@/hooks/use-imports"
+import { TaxonomyJobStatus } from "@/components/importer/taxonomy-job-status"
 import { ApiError } from "@/lib/api"
 import { useT } from "@/lib/i18n"
 import { readableError } from "@/lib/evidence"
@@ -914,6 +915,9 @@ export function StepResult({ importId }: { importId: string }) {
             <p className="text-xs text-muted-foreground">{t.rowErrorsHint}</p>
           </CardContent>
         </Card>
+      ) : null}
+      {importedRows > 0 ? (
+        <TaxonomyJobStatus productId={item.product_id} importId={importId} />
       ) : null}
       {importedRows > 0 ? (
         <Card>

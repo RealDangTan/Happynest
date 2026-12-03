@@ -190,3 +190,26 @@ describe("deriveJourney — next action", () => {
     expect(j.next).toMatchObject({ kind: "open-actions", href: "/matrix?report=ins", waiting: false });
   });
 });
+
+describe("deriveJourney — topic draft (plan 46)", () => {
+  it("waits on the auto-drafted topic tree instead of offering to generate one", () => {
+    const j = deriveJourney(
+      input({ imports: [imported], pendingCount: 12, pendingImportId: "imp-1", topicCount: 0, taxonomyDraft: "running" }),
+    );
+    expect(j.next).toMatchObject({ kind: "drafting-topics", href: "/taxonomy", waiting: true });
+  });
+
+  it("asks to review a ready draft before classifying", () => {
+    const j = deriveJourney(
+      input({ imports: [imported], pendingCount: 12, pendingImportId: "imp-1", topicCount: 6, taxonomyDraft: "review" }),
+    );
+    expect(j.next).toMatchObject({ kind: "review-topics", step: "classify", href: "/taxonomy", waiting: false });
+  });
+
+  it("does not block classification while a draft runs for a product that already has topics", () => {
+    const j = deriveJourney(
+      input({ imports: [imported], pendingCount: 12, pendingImportId: "imp-1", topicCount: 6, taxonomyDraft: "running" }),
+    );
+    expect(j.next.kind).toBe("classify");
+  });
+});

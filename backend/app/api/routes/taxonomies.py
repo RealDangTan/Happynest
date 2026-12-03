@@ -14,11 +14,14 @@ POST /api/taxonomies/nodes               : HUMAN tạo node thủ công (owner 2
 PATCH /api/taxonomies/nodes/{slug}       : HUMAN đổi tên (EN canonical) / name_vi (hiển thị) / mô tả
                                            (slug bất biến)
 DELETE /api/taxonomies/nodes/{slug}      : HUMAN xóa node lá (còn con → 409)
+POST /api/taxonomies/jobs                : sinh đề xuất 2 lượt cha → con CHẠY NỀN (plan 46)
+GET  /api/taxonomies/jobs/latest         : job mới nhất (theo product / import) — FE poll
+POST /api/taxonomies/jobs/{id}/dismiss   : HUMAN bỏ bản nháp / ẩn lỗi của job
 """
 
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, Query, status
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, status
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
@@ -29,6 +32,7 @@ from app.api.deps import (
 )
 from app.models.enums import DecisionSubject
 from app.models.taxonomy import Taxonomy
+from app.models.taxonomy_job import TaxonomyJob
 from app.models.user import User
 from app.schemas.taxonomy import (
     ProposedTopic,
@@ -36,6 +40,8 @@ from app.schemas.taxonomy import (
     TaxonomyApplyOut,
     TaxonomyGenerateIn,
     TaxonomyGenerateOut,
+    TaxonomyJobOut,
+    TaxonomyJobStartIn,
     TaxonomyListOut,
     TaxonomyNodeCreateIn,
     TaxonomyNodeUpdateIn,
@@ -46,7 +52,7 @@ from app.schemas.taxonomy import (
     TopicRecommendGenerateOut,
     TopicRecommendIn,
 )
-from app.services import taxonomy_service
+from app.services import taxonomy_jobs, taxonomy_service
 from app.services.decision_log import log_decision
 from app.services.taxonomy_service import (
     TaxonomyConflictError,
@@ -182,6 +188,9 @@ def generate_taxonomy(
     sanitize, gộp trùng lặp) + context. Proposal STATELESS; chỉ `apply` đụng
     DB. Product chưa có feedback → 422 (không đốt LLM call)."""
     product = product_or_404(session, body.product_id, current_user)
+    taxonomy_jobs.expire_stale_jobs(session, product.id)
+    if taxonomy_jobs.get_running_job(session, product.id) is not None:
+        raise _busy_409()
     context = {
         "product_type": body.product_type,
         "use_case": body.use_case,
@@ -228,11 +237,89 @@ def apply_taxonomy(
             human_value={"applied": True, "taxonomy_version": result["taxonomy_version"]},
             reviewer_id=user.id,
         )
+    if body.job_id is not None:
+        taxonomy_jobs.mark_applied(session, body.job_id, product.id)
     return TaxonomyApplyOut(
         created=[TaxonomyOut.model_validate(n) for n in result["created"]],
         skipped=result["skipped"],
         taxonomy_version=result["taxonomy_version"],
     )
+
+
+def _busy_409() -> HTTPException:
+    return HTTPException(
+        status_code=status.HTTP_409_CONFLICT,
+        detail={
+            "code": "taxonomy_job_running",
+            "message": "AI đang sinh đề xuất taxonomy cho sản phẩm này — đợi lượt đó xong.",
+        },
+    )
+
+
+@router.post("/jobs", status_code=status.HTTP_202_ACCEPTED)
+def start_taxonomy_job(
+    body: TaxonomyJobStartIn,
+    background_tasks: BackgroundTasks,
+    session: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TaxonomyJobOut:
+    """Plan 46 — sinh đề xuất 2 lượt (cha → con) CHẠY NỀN, trả 202 ngay; FE
+    poll `/jobs/latest`. Đang có job chạy → 409; chưa có phản hồi → 422 (không
+    tạo job, không đốt LLM). Kết quả chỉ là bản nháp — áp dụng qua `/apply`."""
+    product = product_or_404(session, body.product_id, current_user)
+    if not taxonomy_service.has_sanitized_feedback(session, product.id):
+        raise HTTPException(
+            status_code=status.HTTP_422_UNPROCESSABLE_ENTITY,
+            detail="Chưa có phản hồi nào đã ẩn danh để sinh taxonomy — nhập phản hồi trước.",
+        )
+    try:
+        job = taxonomy_jobs.start_job(
+            session,
+            product.id,
+            trigger="manual",
+            sample_size=body.sample_size,
+            context={
+                "product_type": body.product_type,
+                "use_case": body.use_case,
+                "persona": body.persona,
+            },
+        )
+    except taxonomy_jobs.TaxonomyJobBusyError:
+        raise _busy_409() from None
+    background_tasks.add_task(taxonomy_jobs.run_job, job.id)
+    return TaxonomyJobOut.model_validate(job)
+
+
+@router.get("/jobs/latest")
+def latest_taxonomy_job(
+    product_id: uuid.UUID = Query(...),
+    import_id: uuid.UUID | None = Query(default=None),
+    session: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TaxonomyJobOut | None:
+    """Job mới nhất của sản phẩm (hoặc của một import) — `null` khi chưa có."""
+    product_or_404(session, product_id, current_user)
+    job = taxonomy_jobs.latest_job(session, product_id, import_id=import_id)
+    return TaxonomyJobOut.model_validate(job) if job is not None else None
+
+
+@router.post("/jobs/{job_id}/dismiss")
+def dismiss_taxonomy_job(
+    job_id: uuid.UUID,
+    session: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+) -> TaxonomyJobOut:
+    """Human bỏ bản nháp (hoặc ẩn lỗi) của job — không hiện lại ở FE."""
+    job = session.get(TaxonomyJob, job_id)
+    if job is None:
+        raise HTTPException(status_code=404, detail="Lượt sinh taxonomy không tồn tại.")
+    product_or_404(session, job.product_id, current_user)
+    if job.status == taxonomy_jobs.RUNNING:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="Lượt sinh đang chạy — đợi xong rồi mới bỏ được bản nháp.",
+        )
+    return TaxonomyJobOut.model_validate(taxonomy_jobs.dismiss_job(session, job))
 
 
 @router.post("/recommend")

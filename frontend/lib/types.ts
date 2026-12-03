@@ -140,6 +140,30 @@ export type TaxonomyApplyResponse = {
   taxonomy_version: number;
 };
 
+/** Plan 46 — một lượt AI sinh đề xuất taxonomy chạy nền (tự chạy sau import
+ * hoặc người bấm). Chỉ là bản nháp; áp dụng vẫn qua `/apply`. */
+export type TaxonomyJob = {
+  id: string;
+  product_id: string;
+  import_id: string | null;
+  trigger: "import" | "manual";
+  status: "running" | "completed" | "failed";
+  /** null = chờ duyệt (khi completed). */
+  review_status: "applied" | "dismissed" | "superseded" | null;
+  sample_size: number;
+  proposal: TaxonomyProposal | null;
+  stats: {
+    roots?: number;
+    children?: number;
+    sample_count?: number;
+    llm_calls?: number;
+    topic_meta?: Record<string, { evidence_count: number; existing: boolean }>;
+  } | null;
+  error: string | null;
+  created_at: string;
+  completed_at: string | null;
+};
+
 export type TopicRecommendation = {
   name: string;
   /** Nhãn hiển thị tiếng Việt khớp nghĩa `name`. */

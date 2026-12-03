@@ -7,6 +7,7 @@ import type {
   TaxonomyApplyResponse,
   TaxonomyGenerateRequest,
   TaxonomyGenerateResponse,
+  TaxonomyJob,
   TaxonomyListResponse,
   TaxonomyNode,
   TaxonomyProposal,
@@ -38,20 +39,75 @@ export function useGenerateProposal() {
   });
 }
 
-/** Human Gate: apply proposal (đã review/sửa) → Active Taxonomy / v2. */
+/** Human Gate: apply proposal (đã review/sửa) → Active Taxonomy / v2.
+ * `jobId` (plan 46): bản nháp đến từ job nền → BE đánh dấu job `applied`. */
 export function useApplyProposal(productId: string | null) {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (proposal: TaxonomyProposal) =>
+    mutationFn: ({ proposal, jobId }: { proposal: TaxonomyProposal; jobId?: string | null }) =>
       apiFetch<TaxonomyApplyResponse>("/api/taxonomies/apply", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ product_id: productId, proposal }),
+        body: JSON.stringify({ product_id: productId, proposal, job_id: jobId ?? null }),
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ["taxonomy", productId] });
+      void qc.invalidateQueries({ queryKey: ["taxonomy-job", productId] });
       // version badge đọc từ products — đồng bộ sau khi bump.
       void qc.invalidateQueries({ queryKey: ["products"] });
+    },
+  });
+}
+
+/** Plan 46 — job sinh đề xuất mới nhất của sản phẩm (một cache chung cho
+ * trang Chủ đề, lộ trình và màn kết quả import). Poll 3s khi đang chạy.
+ * `awaitImportId`: màn kết quả import — job được BE tạo ngay sau khi nạp xong,
+ * có thể chậm hơn lần poll đầu → poll tới khi thấy job của import đó (~30s). */
+export function useTaxonomyJob(
+  productId: string | null,
+  options: { awaitImportId?: string | null } = {},
+) {
+  const { awaitImportId = null } = options;
+  return useQuery({
+    queryKey: ["taxonomy-job", productId],
+    queryFn: () =>
+      apiFetch<TaxonomyJob | null>(`/api/taxonomies/jobs/latest?product_id=${productId}`),
+    enabled: productId != null,
+    refetchInterval: (query) => {
+      const job = query.state.data;
+      if (job?.status === "running") return 3000;
+      if (awaitImportId && job?.import_id !== awaitImportId && query.state.dataUpdateCount < 10) {
+        return 3000;
+      }
+      return false;
+    },
+  });
+}
+
+/** Plan 46 — người bấm sinh đề xuất: tạo job nền (202), kết quả đọc qua poll. */
+export function useStartTaxonomyJob(productId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Omit<TaxonomyGenerateRequest, "product_id">) =>
+      apiFetch<TaxonomyJob>("/api/taxonomies/jobs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ product_id: productId, ...body }),
+      }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["taxonomy-job", productId] });
+    },
+  });
+}
+
+/** Plan 46 — bỏ bản nháp (hoặc ẩn lỗi) của job: không hiện lại. */
+export function useDismissTaxonomyJob(productId: string | null) {
+  const qc = useQueryClient();
+  return useMutation({
+    mutationFn: (jobId: string) =>
+      apiFetch<TaxonomyJob>(`/api/taxonomies/jobs/${jobId}/dismiss`, { method: "POST" }),
+    onSuccess: () => {
+      void qc.invalidateQueries({ queryKey: ["taxonomy-job", productId] });
     },
   });
 }
