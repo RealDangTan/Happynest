@@ -1414,9 +1414,13 @@ function TaxonomyRow({
   onDelete: (node: TaxonomyNode) => void
 }) {
   return (
+    // Hai tầng cố định: tên + nhãn ở trên, mô tả (cắt gọn một dòng) ở dưới.
+    // Trước đây cả hàng là một flex-wrap: mô tả rộng 256px khi thì rớt xuống
+    // dòng 2, khi thì nằm cùng dòng tuỳ độ dài tên → các hàng so le, nhìn như
+    // tràn. Mô tả giờ luôn chiếm phần ngang còn lại (min-w-0 + truncate).
     <div
       className={cn(
-        "group/row flex flex-wrap items-center gap-2 rounded-lg px-3 py-2 transition-colors hover:bg-accent/40",
+        "group/row flex items-center gap-2 rounded-lg px-3 py-2 transition-colors hover:bg-accent/40",
         depth > 0 ? "text-sm" : "font-medium"
       )}
     >
@@ -1432,35 +1436,46 @@ function TaxonomyRow({
         >
           <ChevronRight className={cn("transition-transform", !collapsed && "rotate-90")} />
         </Button>
-      ) : depth === 0 ? <span aria-hidden="true" className="size-8" /> : null}
-      <TooltipProvider>
-        <Tooltip>
-          <TooltipTrigger asChild>
-            <span className="cursor-default underline decoration-dotted decoration-border underline-offset-4">
-              {node.name_vi ?? node.name}
+      ) : depth === 0 ? <span aria-hidden="true" className="size-8 shrink-0" /> : null}
+      <div className="flex min-w-0 flex-1 flex-col gap-0.5">
+        <div className="flex min-w-0 flex-wrap items-baseline gap-x-2 gap-y-0.5">
+          <TooltipProvider>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <span className="cursor-default underline decoration-dotted decoration-border underline-offset-4">
+                  {node.name_vi ?? node.name}
+                </span>
+              </TooltipTrigger>
+              <TooltipContent>
+                Lưu trong DB:{" "}
+                <span className="font-mono">{node.slug ?? "—"}</span>
+              </TooltipContent>
+            </Tooltip>
+          </TooltipProvider>
+          {node.name !== (node.name_vi ?? node.name) ? (
+            <span className="font-mono text-xs break-all text-muted-foreground">
+              {node.name}
             </span>
-          </TooltipTrigger>
-          <TooltipContent>
-            Lưu trong DB:{" "}
-            <span className="font-mono">{node.slug ?? "—"}</span>
-          </TooltipContent>
-        </Tooltip>
-      </TooltipProvider>
-      {node.name !== (node.name_vi ?? node.name) ? (
-        <span className="hidden font-mono text-xs text-muted-foreground lg:block">
-          {node.name}
-        </span>
-      ) : null}
-      {childCount > 0 ? <span className="text-xs text-muted-foreground">{childCount} chủ đề con</span> : null}
-      {node.description ? (
-        <span className="hidden max-w-64 truncate text-xs text-muted-foreground lg:block">
-          {node.description}
-        </span>
-      ) : null}
-      {node.kind === "emerging" ? (
-        <Badge variant="secondary">emerging</Badge>
-      ) : null}
-      <span className="ml-auto flex items-center gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
+          ) : null}
+          {childCount > 0 ? (
+            <span className="text-xs whitespace-nowrap text-muted-foreground">
+              {childCount} chủ đề con
+            </span>
+          ) : null}
+          {node.kind === "emerging" ? (
+            <Badge variant="secondary">emerging</Badge>
+          ) : null}
+        </div>
+        {node.description ? (
+          <p
+            className="truncate text-xs font-normal text-muted-foreground"
+            title={node.description}
+          >
+            {node.description}
+          </p>
+        ) : null}
+      </div>
+      <span className="ml-auto flex shrink-0 items-center gap-0.5 opacity-0 transition-opacity group-hover/row:opacity-100 focus-within:opacity-100">
         <Button
           variant="ghost"
           size="icon-xs"

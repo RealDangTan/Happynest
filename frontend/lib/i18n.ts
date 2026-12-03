@@ -203,6 +203,18 @@ const vi = {
   },
   vault: {
     analyze: (n: number) => (n > 0 ? `Phân loại ${n} mục chờ` : "Phân loại mục chờ"),
+    analyzeSelected: (n: number) => `Phân loại ${n} mục đã chọn`,
+    selectionSummary: (selected: number, pending: number, ready: number) =>
+      `${selected} đã chọn · ${pending} chờ phân loại, ${ready} đã phân loại`,
+    clearSelection: "Bỏ chọn",
+    deleteSelected: "Xoá đã chọn",
+    selectionReadyExcluded: (n: number) =>
+      `${n} mục đã phân loại sẽ không bị chạy lại.`,
+    selectionDeferred: (n: number) =>
+      `${n} mục chờ còn lại (khác file, hoặc vượt 100 mục mỗi lượt) để lượt sau.`,
+    exploreSelected: "Khám phá mục đã chọn",
+    classifyOne: "Phân loại phản hồi này",
+    classifyOneNoFile: "Phản hồi này không thuộc file nào nên chưa chạy riêng được.",
     pendingLine: (n: number) => `${n} mục chờ phân loại trong phạm vi này · tối đa 100 mục mỗi lượt`,
     chooseImport: "Chọn một file trước.",
     receiptTitle: "Phân loại bằng AI?",
@@ -920,6 +932,18 @@ const en: Dictionary = {
   },
   vault: {
     analyze: (n: number) => (n > 0 ? `Classify ${n} pending` : "Classify pending"),
+    analyzeSelected: (n: number) => `Classify ${n} selected`,
+    selectionSummary: (selected: number, pending: number, ready: number) =>
+      `${selected} selected · ${pending} pending, ${ready} already classified`,
+    clearSelection: "Clear selection",
+    deleteSelected: "Delete selected",
+    selectionReadyExcluded: (n: number) =>
+      `${n} already-classified items won't be run again.`,
+    selectionDeferred: (n: number) =>
+      `${n} more pending items (other files, or past the 100-per-run cap) are left for the next run.`,
+    exploreSelected: "Explore selected",
+    classifyOne: "Classify this feedback",
+    classifyOneNoFile: "This feedback isn't in any file, so it can't be run on its own yet.",
     pendingLine: (n: number) => `${n} pending in this scope · up to 100 per run`,
     chooseImport: "Choose a file first.",
     receiptTitle: "Classify with AI?",

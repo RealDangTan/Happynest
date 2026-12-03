@@ -148,6 +148,9 @@ type Scope =
   | { mode: "selected"; import_id: string; feedback_ids: string[] }
   | { mode: "batch"; import_id: string }
 
+/** Trần mục mỗi lượt phân loại — khớp ANALYSIS_MAX_ITEMS_PER_RUN ở backend. */
+const MAX_RUN_ITEMS = 100
+
 // ── Cột metadata: khoá thật có trong file nhập (`data` / `source_meta`), mặc
 // định ẩn, người dùng bật qua menu "Cột hiển thị" và lựa chọn được nhớ lại. ──
 const METADATA_GROUP = {
@@ -360,6 +363,8 @@ function FeedbackDetailView({
   onSelect,
   onPrev,
   onNext,
+  onClassify,
+  classifyDisabled,
 }: {
   feedbackId: string
   inline: boolean
@@ -372,7 +377,11 @@ function FeedbackDetailView({
   onSelect: (id: string) => void
   onPrev: (() => void) | null
   onNext: (() => void) | null
+  /** Chạy riêng đúng phản hồi này (mở biên nhận một mục). */
+  onClassify: (item: Feedback) => void
+  classifyDisabled: boolean
 }) {
+  const tv = useT().vault
   const detail = useFeedbackDetail(feedbackId)
   const similar = useSimilarFeedbacks(feedbackId)
   const item = detail.data
@@ -471,6 +480,18 @@ function FeedbackDetailView({
       </dl>
 
       <div className="flex flex-wrap gap-2">
+        {/* Chỉ phản hồi đang chờ mới chạy được; mục đã phân loại phải mở khoá
+            ở bước phân loại lại. */}
+        {!analysis ? (
+          <Button
+            size="sm"
+            disabled={classifyDisabled}
+            onClick={() => onClassify(item)}
+          >
+            <Play data-icon="inline-start" />
+            {tv.classifyOne}
+          </Button>
+        ) : null}
         <Button size="sm" variant="outline" asChild>
           <Link href={exploreHref}>
             Điều tra chủ đề này
@@ -759,8 +780,22 @@ function Vault({
       ),
     [rowSelection],
   )
+  // TanStack giữ lựa chọn xuyên trang nhưng `rows` chỉ chứa trang đang xem —
+  // nhớ import + trạng thái của từng mục lúc được chọn để đếm/chạy đúng cả các
+  // mục nằm ở trang khác (trước đây chúng bị tính nhầm thành "đã phân loại").
+  const [selectionMeta, setSelectionMeta] = useState<
+    Record<string, { importId: string | null; pending: boolean }>
+  >({})
   function clearSelection() {
     setRowSelection({})
+    setSelectionMeta({})
+  }
+  function deselect(ids: string[]) {
+    const drop = new Set(ids)
+    const keep = <T,>(old: Record<string, T>) =>
+      Object.fromEntries(Object.entries(old).filter(([id]) => !drop.has(id)))
+    setRowSelection(keep)
+    setSelectionMeta(keep)
   }
 
   const deleteFeedback = useDeleteFeedback()
@@ -939,14 +974,45 @@ function Vault({
   const activeRun = useRunProgress(activeRunId)
   const classifying = activeRun.data?.status === "running"
 
-  const selectedPending = useMemo(() => {
-    return [...selected].filter((id) => {
-      const row = rows.find((r) => r.id === id)
-      return row && !row.ai_analysis
-    })
-  }, [selected, rows])
-
-  const selectedReady = selected.size - selectedPending.length
+  // Tách lựa chọn (có thể trải nhiều trang/file) thành: số mục chờ, số mục đã
+  // phân loại, và đúng phần SẼ chạy. Server chỉ nhận một file mỗi lượt, tối đa
+  // MAX_RUN_ITEMS mục — nên nhãn nút, ghi chú và biên nhận đều lấy từ `run*`
+  // này, không để nút ghi "20" mà biên nhận chạy cả lô 100.
+  const selection = useMemo(() => {
+    const live = new Map(rows.map((r) => [r.id, r]))
+    const pendingByImport = new Map<string, string[]>()
+    let pending = 0
+    let ready = 0
+    for (const id of selected) {
+      const row = live.get(id)
+      const meta = row
+        ? { importId: row.import_id, pending: !row.ai_analysis }
+        : selectionMeta[id]
+      if (!meta?.pending) {
+        ready += 1
+        continue
+      }
+      pending += 1
+      if (meta.importId) {
+        const ids = pendingByImport.get(meta.importId) ?? []
+        ids.push(id)
+        pendingByImport.set(meta.importId, ids)
+      }
+    }
+    let runImportId: string | null = null
+    let runIds: string[] = []
+    for (const [importId, ids] of pendingByImport) {
+      const wanted = activeImportId
+        ? importId === activeImportId
+        : ids.length > runIds.length
+      if (wanted) {
+        runImportId = importId
+        runIds = ids
+      }
+    }
+    runIds = runIds.slice(0, MAX_RUN_ITEMS)
+    return { pending, ready, runImportId, runIds, deferred: pending - runIds.length }
+  }, [selected, rows, selectionMeta, activeImportId])
 
   const startAnalysis = () => {
     if (!receiptScope || !preview.data) return
@@ -956,6 +1022,9 @@ function Vault({
         onSuccess: ({ run_id }) => {
           setStartedRunId(run_id)
           setReceiptScope(null)
+          // Các mục vừa được lượt này nhận thì bỏ chọn; mục chọn nhưng thuộc
+          // file khác / vượt trần vẫn giữ để bấm chạy tiếp.
+          if (receiptScope.mode === "selected") deselect(receiptScope.feedback_ids)
           preview.reset()
           trigger.reset()
           void qc.invalidateQueries({ queryKey: ["feedbacks"] })
@@ -975,12 +1044,14 @@ function Vault({
   }
 
   const receiptScopeFor = (): Scope | null => {
+    // Có chọn mục chờ → chạy ĐÚNG các mục đó (kể cả ở "All imports"), không
+    // rơi về cả lô; chỉ khi không chọn gì mới chạy theo lô.
     const scope: Scope =
-      selectedPending.length > 0 && activeImportId
+      selection.runIds.length > 0 && selection.runImportId
         ? {
             mode: "selected",
-            import_id: activeImportId,
-            feedback_ids: selectedPending,
+            import_id: selection.runImportId,
+            feedback_ids: selection.runIds,
           }
         : activeImportId
           ? { mode: "batch", import_id: activeImportId }
@@ -1007,6 +1078,20 @@ function Vault({
           err instanceof Error ? err.message : "Chưa ước tính được lượt phân loại."
         )
     )
+
+  // Chạy ĐƠN LẺ một phản hồi (từ panel chi tiết): biên nhận đúng 1 mục, bất kể
+  // đang chọn gì trong bảng.
+  const classifyOne = (item: Feedback) => {
+    if (!item.import_id) {
+      toast.error(t.vault.classifyOneNoFile)
+      return
+    }
+    void requestReceipt({
+      mode: "selected",
+      import_id: item.import_id,
+      feedback_ids: [item.id],
+    })
+  }
 
   const openReceipt = () => {
     if (!productId) return
@@ -1325,7 +1410,21 @@ function Vault({
       )
       setPage(1)
     },
-    onRowSelectionChange: setRowSelection,
+    onRowSelectionChange: (updater) => {
+      const next = typeof updater === "function" ? updater(rowSelection) : updater
+      setRowSelection(next)
+      setSelectionMeta((old) => {
+        const meta: typeof old = {}
+        for (const [id, on] of Object.entries(next)) {
+          if (!on) continue
+          const row = rows.find((r) => r.id === id)
+          meta[id] = row
+            ? { importId: row.import_id, pending: !row.ai_analysis }
+            : old[id] ?? { importId: null, pending: false }
+        }
+        return meta
+      })
+    },
     onPaginationChange: (updater) => {
       const next = typeof updater === "function" ? updater(pagination) : updater
       if (next.pageSize !== pageSize) {
@@ -1352,6 +1451,8 @@ function Vault({
       onSelect={setDetailId}
       onPrev={prevRow ? () => setDetailId(prevRow.id) : null}
       onNext={nextRow ? () => setDetailId(nextRow.id) : null}
+      onClassify={classifyOne}
+      classifyDisabled={preview.isPending || classifying}
     />
   ) : null
 
@@ -1486,8 +1587,11 @@ function Vault({
               <div className="text-sm text-muted-foreground">
                 {selected.size > 0 ? (
                   <>
-                    {selected.size} selected · {selectedPending.length} pending,{" "}
-                    {selectedReady} ready
+                    {t.vault.selectionSummary(
+                      selected.size,
+                      selection.pending,
+                      selection.ready
+                    )}
                     <Button
                       size="sm"
                       variant="ghost"
@@ -1495,7 +1599,7 @@ function Vault({
                       onClick={clearSelection}
                     >
                       <X data-icon="inline-start" />
-                      Clear selection
+                      {t.vault.clearSelection}
                     </Button>
                     <Button
                       size="sm"
@@ -1504,7 +1608,7 @@ function Vault({
                       onClick={() => setConfirmBulk(true)}
                     >
                       <Trash2 data-icon="inline-start" />
-                      Delete selected
+                      {t.vault.deleteSelected}
                     </Button>
                   </>
                 ) : allPendingBusy ? (
@@ -1512,6 +1616,24 @@ function Vault({
                 ) : (
                   <>{t.vault.pendingLine(pendingTotal)}</>
                 )}
+                {/* Ghi chú phạm vi đứng riêng một dòng dưới tóm tắt — trước đây
+                    nằm cạnh nút làm hàng nút bị đẩy xuống/chen chúc. */}
+                {selected.size > 0 &&
+                selection.pending > 0 &&
+                (selection.ready > 0 || selection.deferred > 0) ? (
+                  <p className="mt-1 text-xs">
+                    {[
+                      selection.ready > 0
+                        ? t.vault.selectionReadyExcluded(selection.ready)
+                        : null,
+                      selection.deferred > 0
+                        ? t.vault.selectionDeferred(selection.deferred)
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(" ")}
+                  </p>
+                ) : null}
               </div>
               <div className="flex flex-wrap items-center gap-2">
                 <Button
@@ -1519,7 +1641,7 @@ function Vault({
                   disabled={
                     preview.isPending ||
                     classifying ||
-                    (selectedPending.length === 0 && eligibleTotal === 0)
+                    (selection.runIds.length === 0 && eligibleTotal === 0)
                   }
                 >
                   {preview.isPending ? (
@@ -1527,20 +1649,23 @@ function Vault({
                   ) : (
                     <Play data-icon="inline-start" />
                   )}
-                  {t.vault.analyze(selectedPending.length || eligibleTotal)}
+                  {/* Con số trên nút = số mục biên nhận sẽ chạy: đúng phần đã
+                      chọn; không chọn thì tối đa một lượt (100). "All imports"
+                      chạy một file nên không hứa con số cụ thể. */}
+                  {selection.runIds.length > 0
+                    ? t.vault.analyzeSelected(selection.runIds.length)
+                    : t.vault.analyze(
+                        activeImportId
+                          ? Math.min(eligibleTotal, MAX_RUN_ITEMS)
+                          : 0
+                      )}
                 </Button>
-                {selected.size > 0 && selectedPending.length > 0 ? (
-                  <p className="text-xs text-muted-foreground">
-                    {selectedReady} ready selected will be excluded from
-                    analysis.
-                  </p>
-                ) : null}
                 <Button
                   variant="outline"
-                  disabled={selectedReady === 0 && !activeImportId}
+                  disabled={selection.ready === 0 && !activeImportId}
                   onClick={exploreSelected}
                 >
-                  Khám phá mục đã chọn
+                  {t.vault.exploreSelected}
                 </Button>
               </div>
             </div>
@@ -1616,8 +1741,11 @@ function Vault({
           ) : null}
           {/* "All imports": nói rõ lượt này chỉ chạy MỘT file và còn bao nhiêu
               mục ở file khác — tránh hiểu nhầm đã phân loại toàn bộ (HN-005). */}
+          {/* Chỉ lượt theo lô mới có câu này — lượt "đã chọn" chạy đúng các mục
+              được chọn nên không liên quan "còn bao nhiêu ở file khác". */}
           {preview.data &&
           preview.data.selected_count > 0 &&
+          receiptScope?.mode === "batch" &&
           !activeImportId &&
           eligibleTotal > preview.data.eligible_count ? (
             <p className="text-sm text-muted-foreground">
